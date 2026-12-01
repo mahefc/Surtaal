@@ -239,15 +239,20 @@ func _vel_dict() -> Dictionary:
 	return out
 
 
+## The InstrumentManager autoload, looked up when it is needed (a bare autoload name does not compile here).
+static func _instruments() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node("InstrumentManager")
+
+
 static func from_dict(d: Dictionary) -> Track:
 	var t := Track.new()
 	t.id = int(d.get("id", 0))
 	t.name = str(d.get("name", "Track"))
 	t.kind = str(d.get("kind", "melodic"))
-	t.instrument_id = InstrumentManager.resolve_id(str(d.get("instrument", ""))) if str(d.get("instrument", "")) != "" else ""
+	t.instrument_id = _instruments().resolve_id(str(d.get("instrument", ""))) if str(d.get("instrument", "")) != "" else ""
 	t.preset = int(d.get("preset", 0))
 	if t.kind == "melodic" and t.instrument_id == "":
-		t.instrument_id = InstrumentManager.resolve_id("grand_piano")
+		t.instrument_id = _instruments().resolve_id("grand_piano")
 	elif t.kind == "drums" and t.instrument_id == "":
 		t.instrument_id = "kick"
 	t.muted = bool(d.get("muted", false))
@@ -271,8 +276,8 @@ static func from_dict(d: Dictionary) -> Track:
 	if not (t.drum_res in [1, 2, 4]):
 		t.drum_res = 1
 	for l in d.get("lanes", []):
-		var lid := InstrumentManager.resolve_id(str(l.get("id", "kick")))
-		var ldef := InstrumentManager.get_by_id(lid)
+		var lid: String = _instruments().resolve_id(str(l.get("id", "kick")))
+		var ldef = _instruments().get_by_id(lid)
 		t.drum_lanes.append({"key": str(l.get("key", "Layer")), "id": lid,
 			"midi": int(l.get("midi", ldef.start_midi if ldef else 36)),
 			"vol": float(l.get("vol", 0.85)), "mute": bool(l.get("mute", false)), "role": str(l.get("role", ""))})

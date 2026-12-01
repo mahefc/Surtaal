@@ -73,7 +73,10 @@ func _initialize() -> void:
 			tm.notify_changed(t3)
 			scene._open_editor(t3)
 		else:
-			tr.start()
+			if view == "arrange":
+				scene._show_arrangement()
+			else:
+				tr.start()
 	elif view == "export":
 		var am: Node = tm
 		var a: Track = am.add_track("bansuri")

@@ -49,7 +49,8 @@ static func tint_button(b: Button, color: Color) -> void:
 	b.add_theme_color_override("font_color", Color.WHITE)
 
 
-static func _circle(diameter: int, color: Color) -> ImageTexture:
+## A round, anti-aliased dot (slider knobs, LEDs).
+static func circle(diameter: int, color: Color) -> ImageTexture:
 	var img := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)
 	var r := diameter * 0.5
 	for y in diameter:
@@ -101,7 +102,7 @@ static func build() -> Theme:
 	t.set_stylebox("slider", "HSlider", track)
 	t.set_stylebox("grabber_area", "HSlider", box(ACCENT, 4))
 	t.set_stylebox("grabber_area_highlight", "HSlider", box(ACCENT.lightened(0.2), 4))
-	var knob := _circle(26, Color.WHITE)
+	var knob := circle(26, Color.WHITE)
 	t.set_icon("grabber", "HSlider", knob)
 	t.set_icon("grabber_highlight", "HSlider", knob)
 	t.set_icon("grabber_disabled", "HSlider", knob)

@@ -13,7 +13,7 @@ signal import_audio_requested   # the "Import" answer of the + chooser: a wav / 
 signal home_requested
 
 const HEAD_W := 240.0
-const ROW_H := 44.0
+const ROW_H := 56.0
 const RULER_H := 32.0
 const ZB := 30.0  # width of the zoom / menu buttons at the ends of the ruler
 const MENU_NEW := 1
@@ -352,26 +352,29 @@ func _make_head(t: Track) -> Control:
 	var col := TrackManager.color_of(t)
 	var head := PanelContainer.new()
 	head.custom_minimum_size = Vector2(HEAD_W, ROW_H)
-	var hs := StudioTheme.box(StudioTheme.PANEL_HI, 10, 0, Color.TRANSPARENT, 6)
-	hs.border_width_left = 5
+	var hs := StudioTheme.box(Color("232932"), 6, 0, Color.TRANSPARENT, 6)
+	hs.border_width_left = 4
 	hs.border_color = col
-	hs.content_margin_top = 2
-	hs.content_margin_bottom = 2
+	hs.content_margin_top = 3
+	hs.content_margin_bottom = 3
 	head.add_theme_stylebox_override("panel", hs)
-	# one thin line: name | play | solo | delete | menu (volume, pan, reverb, move, duplicate live in the menu)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	head.add_child(row)
-	# picture of the instrument, then its name (tap = open the track to play / edit)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 2)
+	head.add_child(stack)
+
+	# top line: picture + name (tap = open), mute, solo, menu
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 3)
+	stack.add_child(top)
 	var art := InstrumentArt.new()
-	art.custom_minimum_size = Vector2(24, 24)
+	art.custom_minimum_size = Vector2(22, 22)
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.tint = col
 	if t.kind == "melodic":
 		art.kind = InstrumentArt.kind_of(InstrumentManager.get_by_id(t.instrument_id))
 	else:
 		art.kind = "drum" if t.kind == "drums" else "mic"
-	row.add_child(art)
+	top.add_child(art)
 	var name_btn := Button.new()
 	name_btn.text = t.name
 	name_btn.flat = true
@@ -383,12 +386,8 @@ func _make_head(t: Track) -> Control:
 	name_btn.add_theme_color_override("font_color", col)
 	name_btn.tooltip_text = "Open this track"
 	name_btn.pressed.connect(func(): open_track.emit(t))
-	row.add_child(name_btn)
-	var play := IconButton.create("play", "Play only this track (from its first note)", Vector2(24, 24))
-	play.pressed.connect(func(): _play_one(t))
-	row.add_child(play)
-	_play_btns[t] = play
-	var mute := IconButton.create("speaker" if not t.muted else "muted", "Mute this track", Vector2(24, 24))
+	top.add_child(name_btn)
+	var mute := IconButton.create("speaker" if not t.muted else "muted", "Mute this track", Vector2(22, 22))
 	mute.toggle_mode = true
 	mute.button_pressed = t.muted
 	mute.add_theme_stylebox_override("pressed", StudioTheme.box(Color("5a6272"), 8, 0, Color.TRANSPARENT, 4))
@@ -399,21 +398,62 @@ func _make_head(t: Track) -> Control:
 		TrackManager.mix_changed())
 	if t.muted:
 		name_btn.add_theme_color_override("font_color", Color(col, 0.45))
-	row.add_child(mute)
-	var solo := IconButton.create("solo", "Solo: hear only this track in the song", Vector2(24, 24))
+	top.add_child(mute)
+	var solo := Button.new()
+	solo.text = "Solo"
 	solo.toggle_mode = true
 	solo.button_pressed = t.solo
-	solo.add_theme_stylebox_override("pressed", StudioTheme.box(Color("e8b04a"), 8, 0, Color.TRANSPARENT, 4))
+	solo.focus_mode = Control.FOCUS_NONE
+	solo.tooltip_text = "Solo: hear only this track in the song"
+	solo.custom_minimum_size = Vector2(42, 22)
+	solo.add_theme_font_size_override("font_size", 10)
+	solo.add_theme_stylebox_override("pressed", StudioTheme.box(Color("e8b04a"), 6, 0, Color.TRANSPARENT, 4))
+	solo.add_theme_color_override("font_pressed_color", Color("1a1f28"))
 	solo.toggled.connect(func(on: bool):
 		t.solo = on
 		TrackManager.mix_changed())
-	row.add_child(solo)
-	var del := IconButton.create("trash", "Delete this track", Vector2(24, 24))
-	del.pressed.connect(func(): _ask_delete(t))
-	row.add_child(del)
-	var more := IconButton.create("menu", "Track options: name, volume, pan, order, duplicate", Vector2(24, 24))
+	top.add_child(solo)
+	var more := IconButton.create("menu", "Track options: name, pan, order, duplicate", Vector2(22, 22))
 	more.pressed.connect(func(): _mix_popup.open_for(t, false, more))
-	row.add_child(more)
+	top.add_child(more)
+
+	# bottom line: play, volume in the track's colour, delete
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 4)
+	stack.add_child(bottom)
+	var play := IconButton.create("play", "Play only this track (from its first note)", Vector2(22, 22))
+	play.pressed.connect(func(): _play_one(t))
+	bottom.add_child(play)
+	_play_btns[t] = play
+	var vol := HSlider.new()
+	vol.min_value = 0.0
+	vol.max_value = 1.0
+	vol.step = 0.01
+	vol.value = t.volume
+	vol.focus_mode = Control.FOCUS_NONE
+	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vol.custom_minimum_size = Vector2(0, 14)
+	vol.tooltip_text = "Volume"
+	var rail := StudioTheme.box(Color("0c0f14"), 3, 0, Color.TRANSPARENT, 0)
+	rail.content_margin_top = 3
+	rail.content_margin_bottom = 3
+	var fill := StudioTheme.box(col, 3, 0, Color.TRANSPARENT, 0)
+	fill.content_margin_top = 3
+	fill.content_margin_bottom = 3
+	vol.add_theme_stylebox_override("slider", rail)
+	vol.add_theme_stylebox_override("grabber_area", fill)
+	vol.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var knob := StudioTheme.circle(12, Color.WHITE)
+	vol.add_theme_icon_override("grabber", knob)
+	vol.add_theme_icon_override("grabber_highlight", knob)
+	vol.value_changed.connect(func(x: float):
+		t.volume = x
+		TrackManager.apply_mix())
+	bottom.add_child(vol)
+	var del := IconButton.create("trash", "Delete this track", Vector2(22, 22))
+	del.pressed.connect(func(): _ask_delete(t))
+	bottom.add_child(del)
 	return head
 
 

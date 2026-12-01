@@ -13,6 +13,7 @@ const COMPACT_W := 62.0   # the layer cards shrink to just the picture when the 
 const MIN_ROW_H := 28.0
 const MAX_ROW_H := 64.0
 const PAN_H := 56.0  # taller for freehand pan drawing
+const TOP := 18.0   # the step-number ruler above the rows
 const NOTE_NAMES := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 ## "Change sound" was chosen in a layer's panel: the editor opens the instrument picker.
@@ -94,8 +95,12 @@ func _pan_h() -> float:
 
 
 func _row_h() -> float:
-	var avail := maxf(size.y - _pan_h(), 1.0)
+	var avail := maxf(size.y - _pan_h() - TOP, 1.0)
 	return clampf(avail / maxf(_lanes().size(), 1.0), MIN_ROW_H, MAX_ROW_H)
+
+
+func _row_y(li: int) -> float:
+	return TOP + li * _row_h()
 
 
 func _cw() -> float:
@@ -110,7 +115,7 @@ func _cell(pos: Vector2) -> Vector2i:
 	if show_pan and pos.y >= size.y - _pan_h():
 		return Vector2i(-1, -1)
 	var x := int(floorf((pos.x - _lw()) / _cw()))
-	var y := int(floorf(pos.y / _row_h()))
+	var y := int(floorf((pos.y - TOP) / _row_h()))
 	if x < 0 or x >= _steps() or y < 0 or y >= _lanes().size():
 		return Vector2i(-1, -1)
 	return Vector2i(x, y)
@@ -133,7 +138,7 @@ func _draw() -> void:
 	# the moving column: a soft band through every row while the loop plays (one 16th note wide)
 	if Transport.playing and Transport.step >= 0:
 		var play_cell := (Transport.step % track.pattern_steps()) * res
-		draw_rect(Rect2(lw + play_cell * cw, 0, cw * res, lanes.size() * rh), Color(1, 1, 1, 0.07))
+		draw_rect(Rect2(lw + play_cell * cw, TOP, cw * res, lanes.size() * rh), Color(1, 1, 1, 0.07))
 	var radius := 6 if cw >= 10.0 else 2
 	for li in lanes.size():
 		var lane: Dictionary = lanes[li]
@@ -142,14 +147,11 @@ func _draw() -> void:
 		var muted: bool = lane.mute
 		if muted:
 			col = col.lerp(Color("555b69"), 0.75)
-		var y := li * rh
+		var y := TOP + li * rh
 		# layer card: the instrument's picture, its name and pitch
-		_box(Rect2(0, y + 2, lw - 8, rh - 4), StudioTheme.PANEL_HI, 10)
-		var pr := minf((rh - 8.0) * 0.5, 17.0)
-		var pc := Vector2(8.0 + pr, y + rh * 0.5)
-		draw_circle(pc, pr, Color(col, 0.2))
-		InstrumentArt.paint(self, InstrumentArt.kind_of(def), pc, pr * 0.52, col)
-		var tx := pc.x + pr + 8.0
+		draw_rect(Rect2(0, y, lw, rh), Color("1e232c") if li % 2 == 0 else Color("232934"))
+		draw_rect(Rect2(0, y + 1, 4, rh - 2), col)  # the layer's colour, as a stripe
+		var tx := 12.0
 		var tw := lw - 8.0 - tx - 4.0
 		if tw >= 24.0:
 			var pitch := "%s%d" % [NOTE_NAMES[int(lane.midi) % 12], int(lane.midi) / 12 - 1]
@@ -164,7 +166,7 @@ func _draw() -> void:
 			var r := Rect2(lw + s * cw + gap * 0.5, y + 3, maxf(cw - gap, 1.0), rh - 6)
 			var on := track.drum_on(lane.key, s)
 			var group_dark := (s / beat) % 2 == 1
-			var base := Color("1b202a") if group_dark else Color("262d3c")
+			var base := Color("1d222b") if group_dark else Color("272e3a")
 			var drawn: bool = track.drum_vel.get(lane.key, {}).has(s)
 			var vel := track.hit_vel(lane.key, s)
 			if on and velocity_mode:  # a bar from the bottom: the taller, the harder the hit
@@ -181,7 +183,12 @@ func _draw() -> void:
 	# bar lines (only when the pattern is more than one bar)
 	for b in range(1, track.drum_bars):
 		var x := lw + b * 16 * res * cw
-		draw_line(Vector2(x, 0), Vector2(x, lanes.size() * rh), Color(1, 1, 1, 0.25), 1.5)
+		draw_line(Vector2(x, TOP), Vector2(x, TOP + lanes.size() * rh), Color(1, 1, 1, 0.25), 1.5)
+	# the step ruler: 1-16 within the bar (every step when zoomed in, every 4th when out)
+	draw_rect(Rect2(0, 0, size.x, TOP), Color("1a1e26"))
+	var every := 1 if cw >= 14.0 else (4 if cw >= 6.0 else 16)
+	for s in range(0, steps, every):
+		draw_string(font, Vector2(lw + s * cw + 3.0, TOP - 5.0), str((s / res) % 16 + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, StudioTheme.DIM)
 	if show_pan:
 		_draw_pan_lane(font)
 
@@ -202,13 +209,13 @@ func _apply(c: Vector2i) -> void:
 func _draw_velocity(pos: Vector2) -> void:
 	if _vel_row < 0 or _vel_row >= _lanes().size():
 		return
-	var c := _cell(Vector2(pos.x, _vel_row * _row_h() + 1.0))
+	var c := _cell(Vector2(pos.x, _row_y(_vel_row) + 1.0))
 	if c.x < 0:
 		return
 	var lane: Dictionary = _lanes()[_vel_row]
 	if not track.drum_on(lane.key, c.x):
 		return
-	var y0 := _vel_row * _row_h() + 3.0
+	var y0 := _row_y(_vel_row) + 3.0
 	var vel := clampf(1.0 - (pos.y - y0) / maxf(_row_h() - 6.0, 1.0), 0.1, 1.0)
 	if absf(vel - track.hit_vel(lane.key, c.x)) < 0.005 and track.drum_vel.get(lane.key, {}).has(c.x):
 		return
@@ -323,10 +330,10 @@ func _gui_input(e: InputEvent) -> void:
 					return
 				accept_event()
 				return
-			if e.position.x < _lw() and e.position.y < size.y - _pan_h():  # a layer's card -> its panel
-				var li := int(floorf(e.position.y / _row_h()))
+			if e.position.x < _lw() and e.position.y >= TOP and e.position.y < size.y - _pan_h():  # a layer's card -> its panel
+				var li := int(floorf((e.position.y - TOP) / _row_h()))
 				if li >= 0 and li < _lanes().size():
-					var card := Rect2(get_global_rect().position + Vector2(0, li * _row_h()), Vector2(_lw(), _row_h()))
+					var card := Rect2(get_global_rect().position + Vector2(0, _row_y(li)), Vector2(_lw(), _row_h()))
 					_panel.open_for(track, _lanes()[li].key, card)
 				accept_event()
 				return

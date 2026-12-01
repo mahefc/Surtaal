@@ -14,6 +14,7 @@ var track: Track:
 		track = v
 		queue_redraw()
 
+const INK := Color(0.06, 0.08, 0.12, 0.8)  # notes, waveform and hits drawn on a coloured clip
 const HOLD_SEC := 0.35   # touch: hold this long to pick the tune up, then drag it
 const MOVE_SNAP := 4      # moves snap to a beat (4 steps)
 
@@ -54,7 +55,7 @@ func _draw() -> void:
 	var col := TrackManager.color_of(track)
 	if not TrackManager.audible(track) and TrackManager.only == null:
 		col = col.lerp(Color("555b69"), 0.7)
-	draw_rect(Rect2(0, 0, w, h), Color("12161e"))
+	draw_rect(Rect2(0, 0, w, h), Color("272c36"))
 	draw_rect(Rect2(0, 0, w, h), Color(1, 1, 1, 0.05), false, 1.0)
 	var bar_px := Track.STEPS_PER_BAR * ps
 	var bars := int(ceil(w / bar_px))
@@ -73,8 +74,8 @@ func _draw() -> void:
 		var x0 := track.audio_start * ps
 		var take_w := track.audio_len_sec() / ss * ps  # one pass of the take
 		var clip_w := TrackManager.audio_clip_steps(track) * ps  # wider than the take when it loops
-		draw_rect(Rect2(x0, 1, clip_w, h - 2), Color(col, 0.10))
-		draw_rect(Rect2(x0, 1, 3, h - 2), Color(col, 0.7))
+		draw_rect(Rect2(x0, 1, clip_w, h - 2), col)
+		_clip_label(x0, clip_w)
 		if track.audio_peaks.is_empty():
 			TrackManager.ensure_audio_peaks(track)
 		var peaks := track.audio_peaks
@@ -96,32 +97,28 @@ func _draw() -> void:
 				for j in range(k, mini(k + group, count)):
 					pk = maxf(pk, peaks[j])
 				var hh := minf(pk * 2.0, 1.0) * (mid - 7.0)
-				draw_line(Vector2(gx, mid - hh), Vector2(gx, mid + hh), col, maxf(px_per_peak * group, 1.0))
+				draw_line(Vector2(gx, mid - hh), Vector2(gx, mid + hh), INK, maxf(px_per_peak * group, 1.0))
 				k += group
 	elif track.kind == "drums":
 		var lanes: Array = track.drum_lanes
-		var rh := (h - 10.0) / maxf(lanes.size(), 1.0)
+		var rh := (h - 18.0) / maxf(lanes.size(), 1.0)  # the top strip is the clip's name
 		var plen := track.pattern_steps()
 		var clip_end := track.drum_start + track.drum_len if track.drum_len > 0 else total_steps
 		var reps := int(ceil(maxf(clip_end - track.drum_start, plen) / float(plen)))
 		var dw := maxf(ps - 1.0, 1.5)
 		# the clip: a tinted block from where the loop starts to where it ends
-		draw_rect(Rect2(track.drum_start * ps, 1, maxf((clip_end - track.drum_start) * ps, 2.0), h - 2), Color(col, 0.10))
-		draw_rect(Rect2(track.drum_start * ps, 1, 3, h - 2), Color(col, 0.7))
+		draw_rect(Rect2(track.drum_start * ps, 1, maxf((clip_end - track.drum_start) * ps, 2.0), h - 2), col)
+		_clip_label(track.drum_start * ps, maxf((clip_end - track.drum_start) * ps, 2.0))
 		# right-edge handle: drag to make the loop shorter or longer
 		var hx := clip_end * ps
-		draw_rect(Rect2(hx - 7, 8, 7, h - 16), Color(col, 0.85))
-		draw_line(Vector2(hx - 4, h * 0.5 - 7), Vector2(hx - 4, h * 0.5 + 7), Color(0, 0, 0, 0.6), 1.5)
+		draw_rect(Rect2(hx - 7, 8, 7, h - 16), Color(1, 1, 1, 0.85))
+		draw_line(Vector2(hx - 4, h * 0.5 - 7), Vector2(hx - 4, h * 0.5 + 7), INK, 1.5)
 		for r in reps:
 			for li in lanes.size():
-				var lcol := col
-				var ldef := InstrumentManager.get_by_id(lanes[li].id)
-				if ldef and TrackManager.audible(track) and not lanes[li].mute:
-					lcol = ldef.color  # each layer shows in its own colour
 				for s in track.drum_steps.get(lanes[li].key, []):
 					var hit_step: float = track.drum_start + r * plen + float(s) / track.drum_res  # cells are finer than a step
 					if hit_step < clip_end and s < track.grid_steps():
-						draw_rect(Rect2(hit_step * ps, 5 + li * rh + 1, maxf(dw / track.drum_res, 1.0), maxf(rh - 2.0, 2.0)), lcol)
+						draw_rect(Rect2(hit_step * ps, 15 + li * rh + 1, maxf(dw / track.drum_res, 1.0), maxf(rh - 2.0, 2.0)), INK)
 	else:
 		var lo := 127
 		var hi := 0
@@ -129,20 +126,23 @@ func _draw() -> void:
 			lo = mini(lo, n.midi)
 			hi = maxi(hi, n.midi)
 		var span := maxf(float(hi - lo), 7.0)
-		var nh := clampf((h - 14.0) / (span + 1.0), 2.0, 8.0)
+		var avail := h - 20.0  # notes sit below the clip's name strip
+		var nh := clampf(avail / (span + 1.0), 2.0, 8.0)
+		if track.has_content():
+			var x0 := float(track.start_step()) * ps
+			var x1 := float(TrackManager.clip_end(track)) * ps
+			draw_rect(Rect2(x0, 1, maxf(x1 - x0, 2.0), h - 2), col)
+			_clip_label(x0, maxf(x1 - x0, 2.0))
 		for n in track.notes:
 			var x: float = n.start * ps
 			var nw: float = maxf(n.len * ps - 1.0, 2.0)
-			var y: float = 7.0 + (h - 14.0 - nh) * (1.0 - (float(n.midi - lo) / span))
-			var fill := col.lerp(Color.WHITE, clampf(float(n.get("vel", 0.8)) * 0.22, 0.0, 0.22))
-			draw_rect(Rect2(x, y, nw, nh), fill)
-			if nh >= 3.0:
-				draw_rect(Rect2(x, y, nw, 1.0), Color(1, 1, 1, 0.22))
+			var y: float = 16.0 + (avail - nh) * (1.0 - (float(n.midi - lo) / span))
+			draw_rect(Rect2(x, y, nw, nh), INK)
 
 	if track.kind != "drums" and track.has_content():  # trim handle: drag it left to cut the clip short
 		var handle_x := TrackManager.clip_end(track) * ps
-		draw_rect(Rect2(handle_x - 7, 8, 7, h - 16), Color(col, 0.85))
-		draw_line(Vector2(handle_x - 4, h * 0.5 - 7), Vector2(handle_x - 4, h * 0.5 + 7), Color(0, 0, 0, 0.6), 1.5)
+		draw_rect(Rect2(handle_x - 7, 8, 7, h - 16), Color(1, 1, 1, 0.85))
+		draw_line(Vector2(handle_x - 4, h * 0.5 - 7), Vector2(handle_x - 4, h * 0.5 + 7), INK, 1.5)
 	if _trimming:
 		var cur_x := TrackManager.clip_end(track) * ps
 		var new_x := _trim_to * ps
@@ -253,6 +253,13 @@ func _gui_input(e: InputEvent) -> void:
 			accept_event()
 	elif e is InputEventScreenDrag and _grabbed:
 		accept_event()  # keep the timeline from scrolling while a tune is being moved
+
+## The clip's name, in the top-left corner of its block (dark ink on the track colour).
+func _clip_label(x: float, w: float) -> void:
+	if w < 24.0 or track == null:
+		return
+	draw_string(ThemeDB.fallback_font, Vector2(x + 6.0, 12.0), track.name, HORIZONTAL_ALIGNMENT_LEFT, w - 10.0, 11, Color(0.06, 0.08, 0.12, 0.95))
+
 
 ## Trim handle precision: a single step when zoomed in, a beat when zoomed out.
 func _trim_snap() -> int:
