@@ -45,7 +45,6 @@ var _drum_only: Array[Control] = []
 var _follow_btn: IconButton  # octave buttons also transpose the notes
 var _keys_row: HBoxContainer   # [piano keys]
 var _roll_row: HBoxContainer   # [octave scroll buttons][note editor]
-var _len_btn: IconButton
 var _loop_btn: IconButton
 var _peak: PeakStrip
 var _rec_btn: IconButton
@@ -274,16 +273,6 @@ func _build_tools() -> void:
 	_tools.add_child(starter)
 	_drum_only.append(starter)
 
-	_len_btn = _icon("steps", "Steps in the bar: tap to switch between 16, 32 and 64 (finer hits; it stays one bar)", Vector2(34, 28))
-	_len_btn.icon_name = ""  # number only
-	_len_btn.add_theme_font_size_override("font_size", 13)
-	_len_btn.text = "16"
-	_len_btn.pressed.connect(func():
-		if track:
-			TrackManager.set_drum_res(track, {1: 2, 2: 4, 4: 1}[track.drum_res])
-			_refresh_len_label())
-	_tools.add_child(_len_btn)
-	_drum_only.append(_len_btn)
 
 	# beatbox: four clicks, then make drum sounds with your mouth for one pass of the loop;
 	# kicks, snares and hi-hats are recognised and placed on the grid
@@ -401,7 +390,6 @@ func open(t: Track) -> void:
 	def = InstrumentManager.get_or_default(t.instrument_id if t.instrument_id != "" else "kick")
 	_roll.track = t
 	_grid.track = t
-	_refresh_len_label()
 	var color := TrackManager.color_of(t)
 	_roll.accent = color
 	_keys.accent = color
@@ -516,7 +504,6 @@ func _rebind(t: Track) -> void:
 	_roll.def = def
 	_roll.cancel_drag()
 	_grid.track = t
-	_refresh_len_label()
 	var color := TrackManager.color_of(t)
 	_roll.accent = color
 	_keys.accent = color
@@ -731,10 +718,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	_nudge_selection(dx, dy)
 	get_viewport().set_input_as_handled()
 
-
-func _refresh_len_label() -> void:
-	if track != null:
-		_len_btn.text = "%d" % track.grid_steps()
 
 
 ## Hear the loop while drawing on it (velocity, pan): start the loop preview unless it is playing.

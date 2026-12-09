@@ -1,0 +1,887 @@
+{
+  "version": 1,
+  "license_note": "Nylon guitar: Meta Open Sound (CC0 1.0). Drums: Boochi44 free-drum-samples (CC0 1.0).",
+  "instruments": [
+    {
+      "id": "nylon_guitar",
+      "name": "Nylon Guitar",
+      "category": "Guitar",
+      "family": "Nylon guitar",
+      "synth": "sampler",
+      "color": "#E0B35A",
+      "start_midi": 52,
+      "range": [
+        45,
+        77
+      ],
+      "description": "Meta Open Sound nylon guitar (CC0), one recorded note per pitch, finger style.",
+      "params": {
+        "samples": [
+          {
+            "midi": 45,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_045.wav"
+          },
+          {
+            "midi": 46,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_046.wav"
+          },
+          {
+            "midi": 47,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_047.wav"
+          },
+          {
+            "midi": 48,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_048.wav"
+          },
+          {
+            "midi": 49,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_049.wav"
+          },
+          {
+            "midi": 50,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_050.wav"
+          },
+          {
+            "midi": 51,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_051.wav"
+          },
+          {
+            "midi": 52,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_052.wav"
+          },
+          {
+            "midi": 53,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_053.wav"
+          },
+          {
+            "midi": 54,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_054.wav"
+          },
+          {
+            "midi": 55,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_055.wav"
+          },
+          {
+            "midi": 56,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_056.wav"
+          },
+          {
+            "midi": 57,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_057.wav"
+          },
+          {
+            "midi": 58,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_058.wav"
+          },
+          {
+            "midi": 59,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_059.wav"
+          },
+          {
+            "midi": 60,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_060.wav"
+          },
+          {
+            "midi": 61,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_061.wav"
+          },
+          {
+            "midi": 62,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_062.wav"
+          },
+          {
+            "midi": 63,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_063.wav"
+          },
+          {
+            "midi": 64,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_064.wav"
+          },
+          {
+            "midi": 65,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_065.wav"
+          },
+          {
+            "midi": 66,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_066.wav"
+          },
+          {
+            "midi": 67,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_067.wav"
+          },
+          {
+            "midi": 68,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_068.wav"
+          },
+          {
+            "midi": 69,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_069.wav"
+          },
+          {
+            "midi": 70,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_070.wav"
+          },
+          {
+            "midi": 71,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_071.wav"
+          },
+          {
+            "midi": 72,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_072.wav"
+          },
+          {
+            "midi": 73,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_073.wav"
+          },
+          {
+            "midi": 74,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_074.wav"
+          },
+          {
+            "midi": 75,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_075.wav"
+          },
+          {
+            "midi": 76,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_076.wav"
+          },
+          {
+            "midi": 77,
+            "vel": 0,
+            "file": "res://assets/samples/nylon_guitar/nylon_077.wav"
+          }
+        ],
+        "loop": false,
+        "release": 0.4
+      }
+    },
+    {
+      "id": "drm_hard_trap_kick",
+      "name": "Kick (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#FF6B6B",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/kick_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/kick_2.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/kick_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_808",
+      "name": "808 Bass (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#B57BFF",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/808_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/808_2.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/808_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": false,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_snare",
+      "name": "Snare (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#FFD93D",
+      "start_midi": 38,
+      "range": [
+        32,
+        44
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 38,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/snare_1.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/snare_2.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/snare_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_clap",
+      "name": "Clap (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#FF9F6B",
+      "start_midi": 39,
+      "range": [
+        33,
+        45
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 39,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/clap_1.wav"
+          },
+          {
+            "midi": 39,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/clap_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_hat",
+      "name": "Hi-hat (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#6BCB77",
+      "start_midi": 42,
+      "range": [
+        36,
+        48
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 42,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/hat_1.wav"
+          },
+          {
+            "midi": 42,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/hat_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_ohat",
+      "name": "Open Hi-hat (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#4DD0A8",
+      "start_midi": 46,
+      "range": [
+        40,
+        52
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 46,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/ohat_1.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_hard_trap_perc",
+      "name": "Percussion (Hard Trap)",
+      "category": "Drums",
+      "family": "Drum kit: Hard Trap",
+      "synth": "sampler",
+      "color": "#4D96FF",
+      "start_midi": 45,
+      "range": [
+        39,
+        51
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Hard Trap), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 45,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/perc_1.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/perc_2.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/hard_trap/perc_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_kick",
+      "name": "Kick (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#FF6B6B",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/kick_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/kick_2.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/kick_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_808",
+      "name": "808 Bass (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#B57BFF",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/808_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/808_2.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/808_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": false,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_snare",
+      "name": "Snare (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#FFD93D",
+      "start_midi": 38,
+      "range": [
+        32,
+        44
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 38,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/snare_1.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/snare_2.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/snare_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_clap",
+      "name": "Clap (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#FF9F6B",
+      "start_midi": 39,
+      "range": [
+        33,
+        45
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 39,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/clap_1.wav"
+          },
+          {
+            "midi": 39,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/clap_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_hat",
+      "name": "Hi-hat (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#6BCB77",
+      "start_midi": 42,
+      "range": [
+        36,
+        48
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 42,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/hat_1.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_ohat",
+      "name": "Open Hi-hat (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#4DD0A8",
+      "start_midi": 46,
+      "range": [
+        40,
+        52
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 46,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/ohat_1.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_bounce_perc",
+      "name": "Percussion (Bounce)",
+      "category": "Drums",
+      "family": "Drum kit: Bounce",
+      "synth": "sampler",
+      "color": "#4D96FF",
+      "start_midi": 45,
+      "range": [
+        39,
+        51
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Bounce), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 45,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/perc_1.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/perc_2.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/bounce/perc_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_kick",
+      "name": "Kick (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#FF6B6B",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/kick_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/kick_2.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/kick_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_808",
+      "name": "808 Bass (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#B57BFF",
+      "start_midi": 36,
+      "range": [
+        30,
+        42
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 36,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/808_1.wav"
+          },
+          {
+            "midi": 36,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/808_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": false,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_snare",
+      "name": "Snare (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#FFD93D",
+      "start_midi": 38,
+      "range": [
+        32,
+        44
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 38,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/snare_1.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/snare_2.wav"
+          },
+          {
+            "midi": 38,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/snare_3.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_clap",
+      "name": "Clap (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#FF9F6B",
+      "start_midi": 39,
+      "range": [
+        33,
+        45
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 39,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/clap_1.wav"
+          },
+          {
+            "midi": 39,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/clap_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_hat",
+      "name": "Hi-hat (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#6BCB77",
+      "start_midi": 42,
+      "range": [
+        36,
+        48
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 42,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/hat_1.wav"
+          },
+          {
+            "midi": 42,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/hat_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_ohat",
+      "name": "Open Hi-hat (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#4DD0A8",
+      "start_midi": 46,
+      "range": [
+        40,
+        52
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 46,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/ohat_1.wav"
+          },
+          {
+            "midi": 46,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/ohat_2.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    },
+    {
+      "id": "drm_soulful_vintage_perc",
+      "name": "Percussion (Soulful Vintage)",
+      "category": "Drums",
+      "family": "Drum kit: Soulful Vintage",
+      "synth": "sampler",
+      "color": "#4D96FF",
+      "start_midi": 45,
+      "range": [
+        39,
+        51
+      ],
+      "description": "Free one-shot from the Free Drum Samples repo (Soulful Vintage), CC0 1.0.",
+      "params": {
+        "samples": [
+          {
+            "midi": 45,
+            "vel": 0,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/perc_1.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 1,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/perc_2.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 2,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/perc_3.wav"
+          },
+          {
+            "midi": 45,
+            "vel": 3,
+            "file": "res://assets/samples/drum_kits_cc0/soulful_vintage/perc_4.wav"
+          }
+        ],
+        "loop": false,
+        "fixed": true,
+        "release": 0.15
+      }
+    }
+  ]
+}

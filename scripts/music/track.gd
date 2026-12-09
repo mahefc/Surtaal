@@ -23,7 +23,7 @@ var notes: Array[Dictionary] = []
 ## Drum rack: every layer is any instrument. {key, id (instrument), midi, vol 0..1, mute}
 var drum_lanes: Array[Dictionary] = []
 var drum_bars := 1         # pattern length in bars (projects made before the finer grid may use 2 or 4)
-var drum_res := 1          # grid cells per 16th note: 1, 2 or 4 = 16 / 32 / 64 cells in a bar (finer hits, same bar)
+var drum_res := 4          # grid cells per 16th note: 1, 2 or 4 = 16 / 32 / 64 cells in a bar (the loop builder uses 64)
 var drum_steps := {}       # lane key -> Array[int] of active steps (0 .. pattern_steps-1)
 var drum_vel := {}         # lane key -> {step: 0.1..1.0} loudness of the hits that were drawn (others: default)
 var hum_path := ""  # original recording (audio asset), kept alongside the notes
@@ -272,7 +272,7 @@ static func from_dict(d: Dictionary) -> Track:
 	t.audio_span = maxi(int(au.get("span", 0)), 0)
 	t.hum_path = str(d.get("hum", ""))
 	t.drum_bars = clampi(int(d.get("drum_bars", 1)), 1, 4)
-	t.drum_res = int(d.get("drum_res", 1))
+	t.drum_res = int(d.get("drum_res", 4))
 	if not (t.drum_res in [1, 2, 4]):
 		t.drum_res = 1
 	for l in d.get("lanes", []):

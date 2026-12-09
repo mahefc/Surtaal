@@ -3,20 +3,20 @@ extends Control
 ## Drum rack editor for a drums-kind Track: every row is a LAYER (any instrument) and
 ## all layers are composed together in one grid that loops through the song.
 ## Tap / drag on cells to paint hits (silent while designing — use Play to hear the loop).
-## Tap a layer's card for its panel: change sound, pitch, volume, mute, remove.
+## Each layer's info bar (left of its row): tap the name to change the sound, the speaker
+## icon mutes it, [-] [+] change the pitch, the slider sets the volume, the trash icon removes it.
 ## Velocity mode: drag up/down on a hit to set how hard it is played (drag along a row to draw it).
 ## Pan mode: a lane under the rows to draw L/R over the pattern (same idea as the note editor).
-## The grid has 16, 32 or 64 cells in a bar (`Track.drum_res`): a finer grid, never more bars.
+## The grid is 64 cells in a bar (`Track.drum_res` = 4): a fine grid, never more bars.
 
-const LABEL_W := 128.0
-const COMPACT_W := 62.0   # the layer cards shrink to just the picture when the grid is very fine
-const MIN_ROW_H := 28.0
+const LABEL_W := 176.0  # the info bar on the left of every layer row
+const MIN_ROW_H := 40.0  # two lines in the info bar: the name, then mute / pitch / volume
 const MAX_ROW_H := 64.0
 const PAN_H := 56.0  # taller for freehand pan drawing
 const TOP := 18.0   # the step-number ruler above the rows
 const NOTE_NAMES := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
-## "Change sound" was chosen in a layer's panel: the editor opens the instrument picker.
+## "Change sound" was chosen by tapping a layer's name: the editor opens the instrument picker.
 signal change_sound_requested(lane_key: String)
 
 var track: Track:
@@ -45,18 +45,15 @@ var show_pan := false:
 var _paint := -1  # -1 idle, 0 erasing, 1 adding, 2 drawing velocities, 3 drawing pan
 var _vel_row := -1
 var _vel_dirty := false
+var _vol_row := -1  # the layer whose volume slider is being dragged
 var _last := Vector2i(-1, -1)
 var _pan_last_px := Vector2(-1, -1)  # last freehand pan sample in lane pixels
-var _panel: LayerPanel
 var _sb := StyleBoxFlat.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(0, 120)
-	_panel = LayerPanel.new()
-	_panel.change_sound_requested.connect(func(key: String): change_sound_requested.emit(key))
-	add_child(_panel)
 
 
 func _ready() -> void:
@@ -78,16 +75,15 @@ func _lanes() -> Array:
 
 
 func _steps() -> int:
-	return track.grid_steps() if track else 16
+	return track.grid_steps() if track else 64
 
 
 func _res() -> int:
-	return track.drum_res if track else 1
+	return track.drum_res if track else 4
 
 
-## Width of the layer cards: full, or just the picture when the grid is so fine the cells need the room.
 func _lw() -> float:
-	return COMPACT_W if _steps() > 32 else LABEL_W
+	return LABEL_W
 
 
 func _pan_h() -> float:
@@ -121,6 +117,25 @@ func _cell(pos: Vector2) -> Vector2i:
 	return Vector2i(x, y)
 
 
+## The controls of one layer's info bar, as rectangles in this control's pixels.
+func _info(li: int) -> Dictionary:
+	var y := _row_y(li)
+	var rh := _row_h()
+	var h := rh * 0.5 - 2.0
+	var top := y + 2.0
+	var bot := y + rh * 0.5
+	var mid := bot + h * 0.5
+	return {
+		"name": Rect2(8, top, LABEL_W - 36, h),
+		"remove": Rect2(LABEL_W - 24, top + (h - 18.0) * 0.5, 18, 18),
+		"mute": Rect2(6, mid - 10, 20, 20),
+		"minus": Rect2(30, mid - 9, 16, 18),
+		"pitch": Rect2(46, mid - 9, 34, 18),
+		"plus": Rect2(80, mid - 9, 16, 18),
+		"vol": Rect2(104, mid - 9, LABEL_W - 110, 18),
+	}
+
+
 func _draw() -> void:
 	if track == null:
 		return
@@ -148,38 +163,43 @@ func _draw() -> void:
 		if muted:
 			col = col.lerp(Color("555b69"), 0.75)
 		var y := TOP + li * rh
-		# layer card: the instrument's picture, its name and pitch
+		# the layer's info bar: name, mute, pitch, volume, remove
 		draw_rect(Rect2(0, y, lw, rh), Color("1e232c") if li % 2 == 0 else Color("232934"))
 		draw_rect(Rect2(0, y + 1, 4, rh - 2), col)  # the layer's colour, as a stripe
-		var tx := 12.0
-		var tw := lw - 8.0 - tx - 4.0
-		if tw >= 24.0:
-			var pitch := "%s%d" % [NOTE_NAMES[int(lane.midi) % 12], int(lane.midi) / 12 - 1]
-			var tcol: Color = StudioTheme.DIM if muted else StudioTheme.TEXT
-			if rh >= 40.0:
-				draw_string(font, Vector2(tx, y + rh * 0.5 - 1.0), lane.key, HORIZONTAL_ALIGNMENT_LEFT, tw, 13, tcol)
-				draw_string(font, Vector2(tx, y + rh * 0.5 + 13.0), pitch, HORIZONTAL_ALIGNMENT_LEFT, tw, 10, StudioTheme.DIM)
-			else:
-				draw_string(font, Vector2(tx, y + rh * 0.5 + 4.0), lane.key, HORIZONTAL_ALIGNMENT_LEFT, tw, 12, tcol)
+		var r := _info(li)
+		var dim: Color = StudioTheme.DIM
+		draw_string(font, Vector2(r.name.position.x, r.name.position.y + r.name.size.y * 0.5 + 4.0), lane.key, HORIZONTAL_ALIGNMENT_LEFT, r.name.size.x, 12, dim if muted else StudioTheme.TEXT)
+		Icons.draw(self, "trash", r.remove.get_center(), 6.0, dim)
+		Icons.draw(self, "muted" if muted else "speaker", r.mute.get_center(), 6.0, dim)
+		Icons.draw(self, "minus", r.minus.get_center(), 5.0, dim)
+		Icons.draw(self, "plus", r.plus.get_center(), 5.0, dim)
+		var pitch := "%s%d" % [NOTE_NAMES[int(lane.midi) % 12], int(lane.midi) / 12 - 1]
+		draw_string(font, Vector2(r.pitch.position.x, r.pitch.position.y + 13.0), pitch, HORIZONTAL_ALIGNMENT_CENTER, r.pitch.size.x, 11, dim if muted else StudioTheme.TEXT)
+		var vr: Rect2 = r.vol
+		var cy := vr.get_center().y
+		var frac := clampf((float(lane.vol) - 0.1) / 0.9, 0.0, 1.0)
+		draw_rect(Rect2(vr.position.x, cy - 1.5, vr.size.x, 3.0), Color("3a4150"))
+		draw_rect(Rect2(vr.position.x, cy - 1.5, vr.size.x * frac, 3.0), StudioTheme.DIM if muted else StudioTheme.ACCENT)
+		draw_circle(Vector2(vr.position.x + vr.size.x * frac, cy), 4.5, StudioTheme.TEXT)
 		for s in steps:
 			var gap := 3.0 if cw >= 10.0 else 1.0
-			var r := Rect2(lw + s * cw + gap * 0.5, y + 3, maxf(cw - gap, 1.0), rh - 6)
+			var cr := Rect2(lw + s * cw + gap * 0.5, y + 3, maxf(cw - gap, 1.0), rh - 6)
 			var on := track.drum_on(lane.key, s)
 			var group_dark := (s / beat) % 2 == 1
 			var base := Color("1d222b") if group_dark else Color("272e3a")
 			var drawn: bool = track.drum_vel.get(lane.key, {}).has(s)
 			var vel := track.hit_vel(lane.key, s)
 			if on and velocity_mode:  # a bar from the bottom: the taller, the harder the hit
-				_box(r, base, radius)
-				var h := maxf(r.size.y * vel, 3.0)
-				_box(Rect2(r.position.x, r.end.y - h, r.size.x, h), col.lightened(0.15) if drawn else col, radius)
+				_box(cr, base, radius)
+				var h := maxf(cr.size.y * vel, 3.0)
+				_box(Rect2(cr.position.x, cr.end.y - h, cr.size.x, h), col.lightened(0.15) if drawn else col, radius)
 			elif on:
 				var hit_col := col if s % beat != 0 else col.lightened(0.18)
 				if drawn:  # a drawn velocity: softer hits are dimmer
 					hit_col = col.darkened(0.55 * (1.0 - vel))
-				_box(r, hit_col, radius)
+				_box(cr, hit_col, radius)
 			else:
-				_box(r, base, radius)
+				_box(cr, base, radius)
 	# bar lines (only when the pattern is more than one bar)
 	for b in range(1, track.drum_bars):
 		var x := lw + b * 16 * res * cw
@@ -223,6 +243,43 @@ func _draw_velocity(pos: Vector2) -> void:
 	_vel_dirty = true
 	if c != _last:
 		_last = c
+	queue_redraw()
+
+
+## A tap on a layer's info bar: its name changes the sound, the rest act on that layer.
+func _info_click(li: int, pos: Vector2) -> void:
+	var lane: Dictionary = _lanes()[li]
+	var r := _info(li)
+	if r.name.has_point(pos):
+		change_sound_requested.emit(lane.key)
+	elif r.remove.has_point(pos):
+		TrackManager.remove_drum_lane(track, lane.key)
+	elif r.mute.has_point(pos):
+		lane.mute = not lane.mute
+		TrackManager.notify_changed(track)
+	elif r.minus.has_point(pos):
+		_nudge_pitch(lane, -1)
+	elif r.plus.has_point(pos):
+		_nudge_pitch(lane, 1)
+	elif r.vol.has_point(pos):
+		_vol_row = li
+		_set_vol(lane, pos.x, r.vol)
+	queue_redraw()
+
+
+func _nudge_pitch(lane: Dictionary, semitones: int) -> void:
+	lane.midi = clampi(int(lane.midi) + semitones, 12, 108)
+	var def := InstrumentManager.get_by_id(lane.id)
+	if def:
+		SampleManager.prebake(def, [lane.midi], 0, true)
+	TrackManager.notify_changed(track)
+	TrackManager.audition_drum(track, lane)
+
+
+## The slider's x position sets the layer's volume (0.1 .. 1.0).
+func _set_vol(lane: Dictionary, x: float, r: Rect2) -> void:
+	var f := clampf((x - r.position.x) / maxf(r.size.x, 1.0), 0.0, 1.0)
+	lane.vol = snappedf(0.1 + f * 0.9, 0.01)
 	queue_redraw()
 
 
@@ -330,11 +387,10 @@ func _gui_input(e: InputEvent) -> void:
 					return
 				accept_event()
 				return
-			if e.position.x < _lw() and e.position.y >= TOP and e.position.y < size.y - _pan_h():  # a layer's card -> its panel
+			if e.position.x < _lw() and e.position.y >= TOP and e.position.y < size.y - _pan_h():  # a layer's info bar
 				var li := int(floorf((e.position.y - TOP) / _row_h()))
 				if li >= 0 and li < _lanes().size():
-					var card := Rect2(get_global_rect().position + Vector2(0, _row_y(li)), Vector2(_lw(), _row_h()))
-					_panel.open_for(track, _lanes()[li].key, card)
+					_info_click(li, e.position)
 				accept_event()
 				return
 			var c := _cell(e.position)
@@ -349,7 +405,12 @@ func _gui_input(e: InputEvent) -> void:
 				_last = Vector2i(-1, -1)
 				_apply(c)
 		else:
-			if _paint == 2 and _vel_dirty:
+			if _vol_row >= 0:  # the volume slider was let go: the new loudness is heard once
+				if _vol_row < _lanes().size():
+					TrackManager.notify_changed(track)
+					TrackManager.audition_drum(track, _lanes()[_vol_row])
+				_vol_row = -1
+			elif _paint == 2 and _vel_dirty:
 				TrackManager.notify_changed(track)
 			elif _paint == 3:
 				track.pan_curve.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
@@ -358,6 +419,10 @@ func _gui_input(e: InputEvent) -> void:
 				_pan_last_px = Vector2(-1, -1)
 			_paint = -1
 			_vel_dirty = false
+		accept_event()
+	elif e is InputEventMouseMotion and _vol_row >= 0:
+		if _vol_row < _lanes().size():
+			_set_vol(_lanes()[_vol_row], e.position.x, _info(_vol_row).vol)
 		accept_event()
 	elif e is InputEventMouseMotion and _paint >= 0:
 		if _paint == 2:
