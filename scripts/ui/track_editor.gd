@@ -47,7 +47,6 @@ var _roll_row: HBoxContainer   # [octave scroll buttons][note editor]
 var _loop_btn: IconButton
 var _peak: PeakStrip
 var _rec_btn: IconButton
-var _beat_btn: IconButton   # drum loops: beatbox into the mic
 var _beatbox := false       # the take being recorded is a beatbox for the drum loop
 var _vel_btn: IconButton    # toggle velocity editing (notes lane / drum hits)
 var _pan_btn: IconButton    # toggle pan draw lane (notes / drums)
@@ -71,10 +70,10 @@ var _choice: PopupPanel
 var _title_lbl: Label           # drum tracks only
 var _swap_btn: IconButton       # change instrument (tinted with the instrument's colour)
 
-# melodic modes: Draw (notes, edit tools, keyboard down the left of the notes) / Record (mic or piano take, keyboard at the bottom)
-enum Mode { DRAW, RECORD }
-var _mode := Mode.DRAW
-var _mode_btns: Array[Button] = []
+# the piano bar: one button cycles it through left of the notes, bottom, and hidden
+enum Piano { LEFT, BOTTOM, OFF }
+var _piano := Piano.LEFT
+var _piano_btn: IconButton
 var _clear_btn: IconButton  # draw: clear the bars on screen
 
 # audition / recording playhead
@@ -195,7 +194,10 @@ func _build_manual() -> void:
 - Pinch with two fingers (touch screen or trackpad), or hold [b]Ctrl[/b] and scroll.
 
 [b]Record[/b]
-- Switch to Record: sing, hum or play the keyboard at the bottom of the screen.
+- Tap the red record button: sing, hum or play the keyboard. Takes are added to the track.
+
+[b]Piano[/b]
+- The piano button cycles the keys: on the left of the notes, along the bottom, or hidden.
 """
 	scroll.add_child(text)
 	var close := Button.new()
@@ -293,24 +295,11 @@ func _build_header() -> void:
 	for c in [back, _swap_btn, _info_btn]:
 		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
-	# mode switch: exactly one of Draw / Record / Edit is on at a time
-	var group := ButtonGroup.new()
-	var names := ["Draw", "Record"]
-	for i in names.size():
-		var b := Button.new()
-		b.text = names[i]
-		b.toggle_mode = true
-		b.button_group = group
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(62, 26)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", 12)
-		b.tooltip_text = ["Draw and edit notes: keys on the left, velocity, pan, move and copy", "Record: sing, hum or play the keyboard at the bottom"][i]
-		b.pressed.connect(_on_mode_pressed.bind(i))
-		_header.add_child(b)
-		_mode_btns.append(b)
-		_melodic_only.append(b)
-	_sync_mode_buttons()
+	# one piano button: left of the notes -> bottom -> hidden -> left ...
+	_piano_btn = _icon("keys", "", Vector2(26, 26))
+	_piano_btn.pressed.connect(_cycle_piano)
+	_header.add_child(_piano_btn)
+	_melodic_only.append(_piano_btn)
 
 
 func _build_tools() -> void:
@@ -385,23 +374,6 @@ func _build_tools() -> void:
 	_tools.add_child(add_layer)
 	_drum_only.append(add_layer)
 
-	# one tap: a fresh random beat (no menu)
-	var starter := _icon("patterns", "Random beat: fill the grid with a new pattern", Vector2(36, 28))
-	starter.pressed.connect(func():
-		if track:
-			TrackManager.randomize_drums(track))
-	_tools.add_child(starter)
-	_drum_only.append(starter)
-
-
-	# beatbox: four clicks, then make drum sounds with your mouth for one pass of the loop;
-	# kicks, snares and hi-hats are recognised and placed on the grid
-	_beat_btn = _icon("mic", "Beatbox: tap, then beatbox when ready (boom = kick, pf = snare, ts = hi-hat)", Vector2(36, 28))
-	_beat_btn.glyph.glyph_color = Color.WHITE
-	StudioTheme.tint_button(_beat_btn, Color("e5484d"))
-	_beat_btn.pressed.connect(_on_beatbox_pressed)
-	_tools.add_child(_beat_btn)
-	_drum_only.append(_beat_btn)
 
 	# velocity: melodic = lane under the notes; drums = hit strength on the grid
 	_vel_btn = _icon("velocity", "Velocity: tap to edit how hard each note or hit is played", Vector2(24, 24))
@@ -535,7 +507,6 @@ func open(t: Track) -> void:
 	_grid.show_pan = false
 	_set_rec_state(Rec.IDLE)
 	_refresh_name()
-	_mode = Mode.DRAW
 	_apply_orientation()
 	_refresh_prebake()
 
@@ -806,7 +777,7 @@ func _delete_selection() -> void:
 
 ## The selection bar only exists while notes are selected: Copy, Paste, Delete, Done.
 func _refresh_selection_bar() -> void:
-	var melodic := track != null and track.kind == "melodic" and _mode == Mode.DRAW
+	var melodic := track != null and track.kind == "melodic"
 	var active := melodic and (not _roll.selection.is_empty() or _roll.paste_armed)
 	_sel_bar.visible = active
 	_sel_paste.disabled = TrackManager.note_clip.is_empty()
@@ -950,45 +921,25 @@ func _apply_orientation() -> void:
 	_apply_mode()
 
 
-## Melodic tracks: show only the controls of the current mode. Drum tracks keep their own set.
+## Melodic tracks: the toolbar and the piano bar follow the piano button. Drum tracks keep their own set.
 func _apply_mode() -> void:
 	_set_tools_hidden(false)  # show the normal toolbar again; the selection bar re-hides it if needed
 	if track != null and track.kind == "drums":
 		_sel_bar.visible = false
 		return
-	var draw := _mode == Mode.DRAW
-	var rec := _mode == Mode.RECORD
-	for c in [_bar_label, _clear_btn, _vel_btn, _pan_btn]:
-		c.visible = draw
-	_rec_btn.visible = rec
-	_hear_btn.visible = true
-	_hear_all_btn.visible = true
-	_keys_row.visible = rec  # Record: keyboard at the bottom. Draw: keys down the left of the notes instead
-	_roll.side_keys = draw
-	_sync_mode_buttons()
+	for c in [_bar_label, _clear_btn, _vel_btn, _pan_btn, _rec_btn, _hear_btn, _hear_all_btn]:
+		c.visible = true
+	_keys_row.visible = _piano == Piano.BOTTOM  # the keyboard along the bottom
+	_roll.side_keys = _piano == Piano.LEFT      # or the keys down the left of the notes
+	_piano_btn.tooltip_text = {Piano.LEFT: "Piano: keys on the left (tap for bottom)",
+		Piano.BOTTOM: "Piano: keyboard at the bottom (tap to hide)",
+		Piano.OFF: "Piano: hidden (tap for the keys on the left)"}[_piano]
 	_refresh_selection_bar()
 
 
-func _sync_mode_buttons() -> void:
-	for i in _mode_btns.size():
-		_mode_btns[i].set_pressed_no_signal(i == _mode)
-
-
-func _on_mode_pressed(index: int) -> void:
-	# a take is running: its Stop button lives in Record mode, so stay put until it ends
-	if _rec != Rec.IDLE:
-		_sync_mode_buttons()
-		return
-	_set_mode(index)
-
-
-func _set_mode(m: int) -> void:
-	if m == Mode.RECORD and _mode == Mode.DRAW:
-		# leaving Draw: turn off the edit tools so they do not stay active unseen
-		for b in [_vel_btn, _pan_btn]:
-			if b.button_pressed:
-				b.button_pressed = false
-	_mode = m as Mode
+## One button: keys on the left -> keyboard at the bottom -> hidden -> keys on the left ...
+func _cycle_piano() -> void:
+	_piano = ((_piano + 1) % 3) as Piano
 	_apply_mode()
 
 
@@ -1064,10 +1015,6 @@ func _set_rec_state(s: Rec) -> void:
 			_rec_btn.disabled = true
 	if s == Rec.IDLE:
 		_beatbox = false
-	var beat_icons := {Rec.IDLE: "mic", Rec.COUNT_IN: "close", Rec.RECORDING: "stop", Rec.PROCESSING: "wave"}
-	_beat_btn.icon_name = beat_icons[s]
-	_beat_btn.tooltip_text = "Beatbox: tap, then beatbox when ready (boom = kick, pf = snare, ts = hi-hat)" if s == Rec.IDLE else "Stop / cancel the beatbox"
-	_beat_btn.disabled = s == Rec.PROCESSING
 	_hear_btn.disabled = s != Rec.IDLE
 	_hear_all_btn.disabled = s != Rec.IDLE
 	_peak.level = 0.0

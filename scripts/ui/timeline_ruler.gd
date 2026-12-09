@@ -5,11 +5,14 @@ extends Control
 
 const INTERVALS := [1, 2, 5, 10, 15, 30, 60, 120, 300]
 
+## A click on the ruler: play the song from that point.
+signal play_from_requested(step: int)
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 28)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Tap or drag here to choose where Play starts"
+	tooltip_text = "Tap here to play from this point"
 
 
 func _ready() -> void:
@@ -36,18 +39,12 @@ func _draw() -> void:
 		draw_line(Vector2(x, size.y - 9), Vector2(x, size.y), Color(1, 1, 1, 0.3), 1.0)
 		draw_string(font, Vector2(x + 4, size.y - 10), TrackManager.format_time(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, StudioTheme.DIM)
 		t += every
-	# the start marker (where Play begins)
-	var sx := TrackManager.start_step * TrackLane.px_per_step
-	draw_line(Vector2(sx, 0), Vector2(sx, size.y), Color("ffb347"), 2.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(sx, 0), Vector2(sx + 11, 0), Vector2(sx, 11)]), Color("ffb347"))
 	if Transport.playing and Transport.step >= 0:
 		var px := (Transport.step + 0.5) * TrackLane.px_per_step
 		draw_colored_polygon(PackedVector2Array([Vector2(px - 5, 0), Vector2(px + 5, 0), Vector2(px, 8)]), Color.WHITE)
 
 
 func _gui_input(e: InputEvent) -> void:
-	var pressed: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed
-	var dragging: bool = e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
-	if pressed or dragging:
-		TrackManager.set_start_step(int(round(e.position.x / TrackLane.px_per_step)))
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		play_from_requested.emit(int(round(e.position.x / TrackLane.px_per_step)))
 		accept_event()

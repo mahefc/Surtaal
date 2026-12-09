@@ -154,9 +154,6 @@ func _draw() -> void:
 			draw_line(Vector2(new_x, 0), Vector2(new_x, h), Color("2ed3b7"), 2.0)
 	if _grabbed:
 		draw_rect(Rect2(1, 1, w - 2, h - 2), Color(1, 1, 1, 0.55), false, 2.0)
-	if not Transport.playing:  # where Play will start
-		var cx := TrackManager.start_step * ps
-		draw_line(Vector2(cx, 0), Vector2(cx, h), Color("ffb347", 0.75), 1.5)
 	if Transport.playing and Transport.step >= 0 and (TrackManager.only == null or TrackManager.only == track):
 		var px := (Transport.step + 0.5) * ps
 		draw_line(Vector2(px, 0), Vector2(px, h), Color(1, 1, 1, 0.8), 1.5)

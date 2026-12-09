@@ -32,9 +32,12 @@ func start(from_step: int = 0) -> void:
 	if playing:
 		return
 	playing = true
-	step = clampi(from_step, 0, maxi(loop_steps - 1, 0)) - 1  # the first step fired is `from_step`
-	_acc = 1.0  # fire the first step on the next frame
+	step = clampi(from_step, 0, maxi(loop_steps - 1, 0)) - 1
+	_acc = 0.0
 	started.emit()
+	# fire the first step right now, not on the next frame: the first note sounds on the press
+	step = clampi(from_step, 0, maxi(loop_steps - 1, 0))
+	step_fired.emit(step)
 
 
 func stop() -> void:

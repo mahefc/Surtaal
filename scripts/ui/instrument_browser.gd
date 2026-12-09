@@ -13,6 +13,10 @@ var _sections := {}  # category -> [header Label, HFlowContainer]
 var _search: LineEdit
 var _cat := "All"
 var _sbox: VBoxContainer
+var _cat_scroll: ScrollContainer   # category chips (melodic picker)
+var _pkg_scroll: ScrollContainer   # drum packages (loop builder layers)
+var _pkg := "All"                  # the chosen drum package (a kit family), or All
+var _pkg_group := ButtonGroup.new()
 ## false: the melodic instrument picker (drums hidden). true: the loop builder's drum sounds only.
 var layer_mode := false:
 	set(v):
@@ -34,6 +38,8 @@ func _ready() -> void:
 	chip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	chip_scroll.custom_minimum_size = Vector2(0, 40)
 	add_child(chip_scroll)
+	_cat_scroll = chip_scroll
+	_build_package_row()
 	var chip_row := HBoxContainer.new()
 	chip_row.add_theme_constant_override("separation", 6)
 	chip_scroll.add_child(chip_row)
@@ -176,16 +182,58 @@ func _make_card(def: InstrumentDef) -> Button:
 	return b
 
 
+## The drum packages (kits): one chip per drum family, shown in the loop builder's layer picker.
+func _build_package_row() -> void:
+	_pkg_scroll = ScrollContainer.new()
+	_pkg_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pkg_scroll.custom_minimum_size = Vector2(0, 40)
+	_pkg_scroll.visible = false
+	add_child(_pkg_scroll)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_pkg_scroll.add_child(row)
+	var packs := ["All"]
+	for def in InstrumentManager.instruments:
+		if def.is_loop_only() and def.family != "" and not packs.has(def.family):
+			packs.append(def.family)
+	for f: String in packs:
+		var b := Button.new()
+		b.text = "All kits" if f == "All" else _package_name(f)
+		b.tooltip_text = "Drum package: " + b.text
+		b.focus_mode = Control.FOCUS_NONE
+		b.toggle_mode = true
+		b.button_group = _pkg_group
+		b.custom_minimum_size = Vector2(0, 32)
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func():
+			_pkg = f
+			_refilter())
+		row.add_child(b)
+		if f == "All":
+			b.button_pressed = true
+
+
+## "Drum kit: Hard Trap" -> "Hard Trap"; the built-in Virtuosity kit has no name after its prefix.
+func _package_name(family: String) -> String:
+	if family == "Drum kit":
+		return "Virtuosity"
+	return family.replace("Drum kit: ", "")
+
+
 func _refilter() -> void:
 	var q := _search.text.strip_edges().to_lower()
 	var shown := {}
 	var avail := {}  # categories that have something in the current mode
+	if _cat_scroll != null:
+		_cat_scroll.visible = not layer_mode  # the loop builder picks by package instead of category
+		_pkg_scroll.visible = layer_mode
 	for def in InstrumentManager.instruments:
 		var in_mode: bool = def.is_loop_only() == layer_mode
 		if in_mode:
 			avail[def.category] = true
 		var hay := (def.display_name + " " + def.family + " " + def.category + " " + def.description).to_lower()
-		var ok: bool = in_mode and (_cat == "All" or def.category == _cat) and (q == "" or hay.contains(q))
+		var pack_ok: bool = not layer_mode or _pkg == "All" or def.family == _pkg
+		var ok: bool = in_mode and pack_ok and (_cat == "All" or def.category == _cat) and (q == "" or hay.contains(q))
 		if _cards.has(def.id):
 			_cards[def.id].visible = ok
 		if ok:

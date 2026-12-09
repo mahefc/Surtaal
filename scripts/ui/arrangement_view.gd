@@ -116,7 +116,7 @@ func _build_bar() -> void:
 	_redo_btn.pressed.connect(ProjectManager.redo)
 	corner.add_child(_redo_btn)
 	corner.add_child(_gap(4))
-	_play_btn = IconButton.create("play", "Play from the start marker (tap the time ruler to move it)", Vector2(28, 26))
+	_play_btn = IconButton.create("play", "Play (tap the time ruler to play from there)", Vector2(28, 26))
 	_play_btn.glyph.glyph_color = Color.WHITE
 	StudioTheme.tint_button(_play_btn, Color("2ed3b7").darkened(0.45))
 	_play_btn.pressed.connect(_on_play)
@@ -145,16 +145,24 @@ func _build_bar() -> void:
 	add_child(_bpm_pop)
 
 	# the time ruler runs to the screen edge, in line with the tracks (zoom: Ctrl + scroll)
-	var ruler_box := Control.new()
+	# the header already spans the track-head width (menu + corner + gaps); the lanes start one
+	# gap further right, so this gutter is only that gap: 0:00 on the ruler sits over the lanes' start
+	var ruler_box := HBoxContainer.new()
+	ruler_box.add_theme_constant_override("separation", 0)
 	ruler_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ruler_box.custom_minimum_size = Vector2(0, RULER_H)
 	bar.add_child(ruler_box)
+	var gutter := Control.new()
+	gutter.custom_minimum_size = Vector2(8.0, 0)
+	ruler_box.add_child(gutter)
 	_ruler_scroll = ScrollContainer.new()
-	_ruler_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ruler_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ruler_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_ruler_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_ruler_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ruler_box.add_child(_ruler_scroll)
 	_ruler = TimelineRuler.new()
+	_ruler.play_from_requested.connect(_on_ruler_play)
 	_ruler_scroll.add_child(_ruler)
 
 	AudioEngine.set_master_volume(0.9)
@@ -283,6 +291,14 @@ func _update_labels() -> void:
 	var bpm_text := "%d BPM" % int(Transport.bpm)
 	if _bpm_menu.text != bpm_text:
 		_bpm_menu.text = bpm_text
+
+
+## Tap on the time ruler: play from that point (while playing, jump there).
+func _on_ruler_play(step: int) -> void:
+	TrackManager.set_start_step(step)
+	if Transport.playing or not TrackManager.has_audible_content():
+		return
+	_on_play()
 
 
 func _on_play() -> void:
