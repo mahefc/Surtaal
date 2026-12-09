@@ -144,8 +144,7 @@ func _build_bar() -> void:
 	bpm_row.add_child(faster)
 	add_child(_bpm_pop)
 
-	# the time ruler runs to the screen edge, in line with the tracks. The zoom icons sit
-	# on it, small, one at each end.
+	# the time ruler runs to the screen edge, in line with the tracks (zoom: Ctrl + scroll)
 	var ruler_box := Control.new()
 	ruler_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ruler_box.custom_minimum_size = Vector2(0, RULER_H)
@@ -157,8 +156,6 @@ func _build_bar() -> void:
 	ruler_box.add_child(_ruler_scroll)
 	_ruler = TimelineRuler.new()
 	_ruler_scroll.add_child(_ruler)
-	ruler_box.add_child(_zoom_icon("zoomout", "Zoom out the timeline", 1.0 / 1.5, false))
-	ruler_box.add_child(_zoom_icon("zoomin", "Zoom in the timeline", 1.5, true))
 
 	AudioEngine.set_master_volume(0.9)
 
@@ -171,23 +168,69 @@ func _build_bar() -> void:
 	add_child(_name_dialog)
 
 
-## A small zoom button anchored to one end of the time ruler, centred on its line.
-func _zoom_icon(icon: String, tip: String, factor: float, right: bool) -> IconButton:
-	var b := IconButton.create(icon, tip, Vector2(22, 22))
-	b.anchor_top = 0.5
-	b.anchor_bottom = 0.5
-	b.offset_top = -11.0
-	b.offset_bottom = 11.0
-	if right:
-		b.anchor_left = 1.0
-		b.anchor_right = 1.0
-		b.offset_left = -24.0
-		b.offset_right = -2.0
+## Scrolling on the arrangement: wheel = up/down, Shift + wheel = left/right, Ctrl + wheel = zoom,
+## trackpad two-finger swipe = both ways, touch two-finger drag = both ways.
+## Handled before the controls see it, so the tracks and the ruler scroll together.
+const WHEEL_STEP := 60.0
+var _touch := {}  # touch index -> position, for the two-finger drag
+
+
+func _input(e: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if e is InputEventMouseButton and e.pressed and get_global_rect().has_point(get_global_mouse_position()):
+		var button: int = e.button_index
+		var up: bool = button == MOUSE_BUTTON_WHEEL_UP
+		var down: bool = button == MOUSE_BUTTON_WHEEL_DOWN
+		var left: bool = button == MOUSE_BUTTON_WHEEL_LEFT
+		var right: bool = button == MOUSE_BUTTON_WHEEL_RIGHT
+		if not (up or down or left or right):
+			return
+		if e.ctrl_pressed and (up or down):
+			_zoom(1.5 if up else 1.0 / 1.5)
+		elif e.shift_pressed or left or right:
+			_scroll_by(_hscroll, true, WHEEL_STEP * (-1.0 if (up or left) else 1.0))
+		else:
+			_scroll_by(_vscroll, false, WHEEL_STEP * (-1.0 if up else 1.0))
+		get_viewport().set_input_as_handled()
+	elif e is InputEventPanGesture and get_global_rect().has_point(get_global_mouse_position()):
+		_scroll_by(_hscroll, true, e.delta.x * 12.0)
+		_scroll_by(_vscroll, false, e.delta.y * 12.0)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenTouch:
+		if e.pressed and get_global_rect().has_point(e.position):
+			_touch[e.index] = e.position
+		else:
+			_touch.erase(e.index)
+	elif e is InputEventScreenDrag and _touch.has(e.index) and _touch.size() >= 2:
+		var before: Vector2 = _touch_mid()
+		_touch[e.index] = e.position
+		var move: Vector2 = _touch_mid() - before
+		_scroll_by(_hscroll, true, -move.x)
+		_scroll_by(_vscroll, false, -move.y)
+		get_viewport().set_input_as_handled()
+
+
+func _touch_mid() -> Vector2:
+	var sum := Vector2.ZERO
+	for p in _touch.values():
+		sum += p
+	return sum / float(_touch.size())
+
+
+## Move a scroll box by `d` pixels, staying inside its range. Tiny moves still move one pixel.
+func _scroll_by(sc: ScrollContainer, horizontal: bool, d: float) -> void:
+	if d == 0.0:
+		return
+	var step := int(roundf(d))
+	if step == 0:
+		step = 1 if d > 0.0 else -1
+	var bar: ScrollBar = sc.get_h_scroll_bar() if horizontal else sc.get_v_scroll_bar()
+	var top := int(maxf(bar.max_value - bar.page, 0.0))
+	if horizontal:
+		sc.scroll_horizontal = clampi(sc.scroll_horizontal + step, 0, top)
 	else:
-		b.offset_left = 2.0
-		b.offset_right = 24.0
-	b.pressed.connect(func(): _zoom(factor))
-	return b
+		sc.scroll_vertical = clampi(sc.scroll_vertical + step, 0, top)
 
 
 func _gap(w: float) -> Control:

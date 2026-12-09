@@ -35,7 +35,6 @@ var _land := true
 var _view_zoom := 1  # 0 zoomed in (1 bar, long keys) .. 2 zoomed out (4 bars, more keys)
 
 var _header: HBoxContainer
-var _note_step_btn: IconButton  # steps inside one bar (16 / 32 / 64); the bars on screen stay put
 var _roll: PianoRoll
 var _grid: DrumGrid
 var _tools: HFlowContainer
@@ -52,8 +51,15 @@ var _beat_btn: IconButton   # drum loops: beatbox into the mic
 var _beatbox := false       # the take being recorded is a beatbox for the drum loop
 var _vel_btn: IconButton    # toggle velocity editing (notes lane / drum hits)
 var _pan_btn: IconButton    # toggle pan draw lane (notes / drums)
-var _move_btn: IconButton   # select notes and move them
-var _copy_btn: IconButton   # select notes and copy / paste them
+var _sel_bar: PanelContainer  # shown only while notes are selected: count, copy, paste, delete, clear
+var _sel_count: Label
+var _sel_copy: IconButton
+var _sel_paste: IconButton
+var _sel_delete: IconButton
+var _sel_clear: IconButton
+var _info_btn: IconButton     # opens the manual
+var _manual: PopupPanel
+var _tools_saved := {}        # toolbar item -> visible before the selection bar hid it
 var _auto_loop := false     # the loop preview was started by drawing (velocity / pan), not by the play button
 var _hear_btn: IconButton
 var _hear_all_btn: IconButton
@@ -64,6 +70,12 @@ var _delete_dialog: ConfirmationDialog
 var _choice: PopupPanel
 var _title_lbl: Label           # drum tracks only
 var _swap_btn: IconButton       # change instrument (tinted with the instrument's colour)
+
+# melodic modes: Draw (notes, edit tools, keyboard down the left of the notes) / Record (mic or piano take, keyboard at the bottom)
+enum Mode { DRAW, RECORD }
+var _mode := Mode.DRAW
+var _mode_btns: Array[Button] = []
+var _clear_btn: IconButton  # draw: clear the bars on screen
 
 # audition / recording playhead
 var _aud_active := false
@@ -87,9 +99,10 @@ func _init() -> void:
 	_roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roll.resized.connect(func(): _sync_roll_to_keys.call_deferred())
-	_roll.selection_made.connect(_on_notes_selected)
+	_roll.selection_changed.connect(_refresh_selection_bar)
 	_roll.paste_requested.connect(_on_paste_clicked)
-	_roll.selection_moved.connect(_recopy_if_waiting)
+	_roll.zoom_requested.connect(_zoom_roll)  # pinch: the keys
+	_roll.bar_zoom_requested.connect(_bar_zoom)  # Ctrl + scroll: the bars
 	_grid = DrumGrid.new()
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -121,6 +134,76 @@ func _init() -> void:
 	_delete_dialog.confirmed.connect(_delete_track)
 	add_child(_delete_dialog)
 	_build_choice_popup()
+	_build_manual()
+	_align_toolbar()
+
+
+## Every toolbar and header button gets the same height and sits centred, so the row reads straight.
+func _align_toolbar() -> void:
+	for c in _header.get_children() + _tools.get_children():
+		if c is Control and c != _sel_bar and c != _title_lbl:
+			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			if c is Button:
+				c.custom_minimum_size.y = 28
+
+
+## The manual behind the info button: how to draw, select, copy, move and zoom.
+func _build_manual() -> void:
+	_manual = PopupPanel.new()
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	_manual.add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	margin.add_child(col)
+	var heading := Label.new()
+	heading.text = "How to use the note editor"
+	heading.add_theme_font_size_override("font_size", 18)
+	col.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, 380)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true  # takes its full height, so the scroll box scrolls it
+	text.custom_minimum_size = Vector2(500, 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_font_size_override("normal_font_size", 14)
+	text.text = """[b]Draw and edit notes[/b]
+- Tap an empty cell: add a note. Drag right to make it longer, up or down to change its pitch.
+- Tap a note: delete it. Drag a note: move it. Drag its right end: change its length.
+- Velocity and pan: use the toolbar buttons, then drag on the lane under the notes.
+
+[b]Select notes[/b]
+- Mouse / trackpad: hold [b]Shift[/b] and drag a box around notes.
+- Touch: press and hold empty space, then drag a box around notes.
+- Drag any selected note to move the whole selection.
+- Click empty space to clear the selection.
+
+[b]Copy, paste and delete[/b]
+- Select notes, then press [b]Ctrl+C[/b] (or the copy icon in the selection bar).
+- Paste mode starts: a ghost of the notes follows the mouse. Click where they should go. Keep clicking to paste more.
+- [b]Esc[/b] leaves paste mode. [b]Ctrl+V[/b] or the paste icon starts paste mode too.
+- Hold [b]Ctrl[/b] and drag a selected note to copy the whole selection to a new place.
+- [b]Delete[/b] / [b]Backspace[/b] removes the selected notes. Arrow keys nudge them.
+- [b]Esc[/b] clears the selection.
+
+[b]Zoom[/b]
+- Pinch with two fingers (touch screen or trackpad), or hold [b]Ctrl[/b] and scroll.
+
+[b]Record[/b]
+- Switch to Record: sing, hum or play the keyboard at the bottom of the screen.
+"""
+	scroll.add_child(text)
+	var close := Button.new()
+	close.text = "Got it"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): _manual.hide())
+	col.add_child(close)
+	add_child(_manual)
 
 
 func _ready() -> void:
@@ -157,19 +240,15 @@ func _build_keys_row() -> void:
 	_roll_row.add_theme_constant_override("separation", 5)
 	_roll_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roll_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var up := _icon("up", "Scroll up: lower octave (notes and keyboard)", Vector2(22, 22))
-	up.pressed.connect(func(): _shift_octave(-12))
-	_follow_btn = _icon("transpose", "When on, the notes move along with the octave", Vector2(22, 22))
+	# the "along" toggle sits in the top bar; the octave moves with the mouse wheel over the keys
+	_follow_btn = _icon("transpose", "When on, the notes move along with the octave", Vector2(26, 26))
 	_follow_btn.toggle_mode = true
-	var down := _icon("down", "Scroll down: higher octave (notes and keyboard)", Vector2(22, 22))
-	down.pressed.connect(func(): _shift_octave(12))
-	_roll_row.add_child(_rail([up, _follow_btn, down]))
-	_roll_row.add_child(_roll)
-	var zoom_in := _icon("zoomin", "Zoom in: bigger notes, longer keys, fewer bars", Vector2(22, 22))
-	zoom_in.pressed.connect(func(): _zoom_roll(1))
-	var zoom_out := _icon("zoomout", "Zoom out: smaller notes, a longer keyboard, more bars", Vector2(22, 22))
-	zoom_out.pressed.connect(func(): _zoom_roll(-1))
-	_roll_row.add_child(_rail([zoom_in, zoom_out]))
+	_follow_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_header.add_child(_follow_btn)
+	_melodic_only.append(_follow_btn)
+	_roll.octave_requested.connect(_shift_octave)
+	_roll.bar_requested.connect(func(d: int): _set_bar(_roll.bar + d))
+	_roll_row.add_child(_roll)  # zoom: pinch, or ctrl + scroll (see PianoRoll)
 
 
 ## A slim rounded strip of icon buttons, centred beside the note editor.
@@ -207,6 +286,31 @@ func _build_header() -> void:
 	_swap_btn.pressed.connect(func(): change_instrument_requested.emit())
 	_header.add_child(_swap_btn)
 	_melodic_only.append(_swap_btn)
+	_info_btn = _icon("info", "How to draw, select, copy and zoom", Vector2(26, 26))
+	_info_btn.pressed.connect(func(): _manual.popup_centered(Vector2i(560, 560)))
+	_header.add_child(_info_btn)
+	# keep each control at its own size: otherwise the tall tool row stretches them all
+	for c in [back, _swap_btn, _info_btn]:
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	# mode switch: exactly one of Draw / Record / Edit is on at a time
+	var group := ButtonGroup.new()
+	var names := ["Draw", "Record"]
+	for i in names.size():
+		var b := Button.new()
+		b.text = names[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(62, 26)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 12)
+		b.tooltip_text = ["Draw and edit notes: keys on the left, velocity, pan, move and copy", "Record: sing, hum or play the keyboard at the bottom"][i]
+		b.pressed.connect(_on_mode_pressed.bind(i))
+		_header.add_child(b)
+		_mode_btns.append(b)
+		_melodic_only.append(b)
+	_sync_mode_buttons()
 
 
 func _build_tools() -> void:
@@ -219,36 +323,52 @@ func _build_tools() -> void:
 	_redo_btn = _icon("redo", "Redo")
 	_redo_btn.pressed.connect(ProjectManager.redo)
 	ProjectManager.state_changed.connect(_refresh_undo)
-	var prev := _icon("prev", "Earlier bars")
-	prev.pressed.connect(func(): _set_bar(_roll.bar - 1))
+	# bars move with Shift+scroll or a sideways swipe on the note grid (no bar buttons)
 	_bar_label = Label.new()
 	_bar_label.custom_minimum_size = Vector2(66, 0)
 	_bar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bar_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bar_label.add_theme_font_size_override("font_size", 12)
-	var nxt := _icon("next", "Later bars")
-	nxt.pressed.connect(func(): _set_bar(_roll.bar + 1))
-	_note_step_btn = _icon("steps", "Steps in each bar: 16, 32 or 64. The bars on screen stay the same", Vector2(34, 22))
-	_note_step_btn.icon_name = ""  # number only — clearer than icon + text
-	_note_step_btn.add_theme_font_size_override("font_size", 12)
-	_note_step_btn.text = "16"
-	_note_step_btn.pressed.connect(_cycle_note_steps)
 	var clear := _icon("clear", "Clear the notes in the bars on screen")
+	_clear_btn = clear
 	clear.pressed.connect(func():
 		track.clear_range(_roll.base_step(), _roll.base_step() + _roll.steps)
 		TrackManager.notify_changed(track))
-	_move_btn = _icon("moveall", "Select and move: drag a box around notes, then drag them (or use the arrow keys)", Vector2(22, 22))
-	_move_btn.toggle_mode = true
-	_move_btn.toggled.connect(func(on: bool): _set_select_kind("move" if on else ""))
-	_copy_btn = _icon("copy", "Select and copy: drag a box around notes, then click where to paste", Vector2(22, 22))
-	_copy_btn.toggle_mode = true
-	_copy_btn.toggled.connect(func(on: bool): _set_select_kind("copy" if on else ""))
-	for c in [_undo_btn, _redo_btn, prev, _bar_label, nxt, _note_step_btn, _move_btn, _copy_btn, clear]:
-		if c is IconButton and c != _note_step_btn:
+	for c in [_undo_btn, _redo_btn, _bar_label, clear]:
+		if c is IconButton:
 			c.custom_minimum_size = Vector2(22, 22)
 		_tools.add_child(c)
 		if c != _undo_btn and c != _redo_btn:  # undo / redo work for loops too
 			_melodic_only.append(c)
+
+	# selection bar: only while notes are selected (no separate select / copy buttons)
+	_sel_bar = PanelContainer.new()
+	_sel_bar.add_theme_stylebox_override("panel", StudioTheme.card(Color(StudioTheme.PANEL, 0.95), 10))
+	var sel_row := HBoxContainer.new()
+	sel_row.add_theme_constant_override("separation", 4)
+	_sel_bar.add_child(sel_row)
+	_sel_count = Label.new()
+	_sel_count.add_theme_font_size_override("font_size", 12)
+	sel_row.add_child(_sel_count)
+	_sel_copy = _icon("copy", "Copy the selected notes (Ctrl+C)", Vector2(24, 24))
+	_sel_copy.pressed.connect(_copy_selection)
+	sel_row.add_child(_sel_copy)
+	_sel_paste = _icon("paste", "Paste at the last cell you touched (Ctrl+V)", Vector2(24, 24))
+	_sel_paste.pressed.connect(_arm_paste)
+	sel_row.add_child(_sel_paste)
+	_sel_delete = _icon("trash", "Delete the selected notes (Delete key)", Vector2(24, 24))
+	_sel_delete.pressed.connect(_delete_selection)
+	sel_row.add_child(_sel_delete)
+	_sel_clear = _icon("close", "Clear the selection (Esc)", Vector2(24, 24))
+	_sel_clear.pressed.connect(func(): _roll.clear_selection())
+	sel_row.add_child(_sel_clear)
+	# plain icons on the bar: no filled button background, just a faint hover
+	for b in [_sel_copy, _sel_paste, _sel_delete, _sel_clear]:
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", StudioTheme.box(Color(1, 1, 1, 0.10), 8, 0, Color.TRANSPARENT, 4))
+	_sel_bar.visible = false
+	_tools.add_child(_sel_bar)
 
 	# Loop builder: icon-only buttons.  [play] [add layer] [ready-made patterns] [length]
 	_loop_btn = _icon("play", "Play the loop (repeats while you edit)", Vector2(36, 28))
@@ -400,7 +520,7 @@ func open(t: Track) -> void:
 		def.active_preset = t.preset
 		_keys.first_midi = def.start_midi - (def.start_midi % 12)
 		_view_zoom = 1 if get_viewport_rect().size.x > get_viewport_rect().size.y else 0
-		_roll.set_zoom([16, 32, 64][_view_zoom])
+		_roll.set_zoom(32 if get_viewport_rect().size.x > get_viewport_rect().size.y else 16)  # bar width; zoom only changes the keys
 		_roll.bar = 0
 		_focus_octave()
 		_set_bar(0)
@@ -408,15 +528,14 @@ func open(t: Track) -> void:
 	_peak.set_message("")
 	_vel_btn.set_pressed_no_signal(false)
 	_pan_btn.set_pressed_no_signal(false)
-	_move_btn.set_pressed_no_signal(false)
-	_copy_btn.set_pressed_no_signal(false)
 	_roll.show_velocity = false
 	_roll.show_pan = false
-	_roll.select_kind = ""
+	_roll.clear_selection()
 	_grid.velocity_mode = false
 	_grid.show_pan = false
 	_set_rec_state(Rec.IDLE)
 	_refresh_name()
+	_mode = Mode.DRAW
 	_apply_orientation()
 	_refresh_prebake()
 
@@ -503,6 +622,7 @@ func _rebind(t: Track) -> void:
 	_roll.track = t
 	_roll.def = def
 	_roll.cancel_drag()
+	_roll.clear_selection()  # undo / redo rebuilds the notes: old selections point at dead notes
 	_grid.track = t
 	var color := TrackManager.color_of(t)
 	_roll.accent = color
@@ -574,20 +694,24 @@ func _refresh_loop_button() -> void:
 	_loop_btn.icon_name = "stop" if on else "play"
 
 
-## Zoom in (+1) and out (-1): the notes, the keyboard and the bars, together.
-## In = bigger notes, longer keys, fewer bars. Out = the opposite.
+## Ctrl + scroll: zoom the bars. In (+1) = fewer steps on screen, bigger cells. Out (-1) = more steps.
+func _bar_zoom(direction: int) -> void:
+	var sizes := [16, 32, 64]
+	var i := sizes.find(_roll.steps)
+	if i < 0:
+		i = 1
+	_roll.set_zoom(sizes[clampi(i - direction, 0, sizes.size() - 1)])
+	_set_bar(_roll.bar)
+
+
+## Zoom in (+1) and out (-1) changes only the keys: bigger keys (fewer of them) or smaller.
+## The note grid keeps its width, so the bars stay as they are.
 func _zoom_roll(direction: int) -> void:
 	_view_zoom = clampi(_view_zoom - direction, 0, 2)
-	_roll.set_zoom([16, 32, 64][_view_zoom])
-	_set_bar(_roll.bar)
 	_sync_roll_to_keys()
 
 
 ## 16, then 32, then 64 steps inside each bar. The bars on screen do not change.
-func _cycle_note_steps() -> void:
-	var n: int = {16: 32, 32: 64, 64: 16}[_roll.steps_per_bar]
-	_roll.steps_per_bar = n
-	_note_step_btn.text = "%d" % n
 
 
 func _on_velocity_toggled(on: bool) -> void:
@@ -626,47 +750,40 @@ func _on_pan_toggled(on: bool) -> void:
 		_grid.show_pan = false
 
 
-## Move and copy are exclusive: turning one on turns the other off.
-func _set_select_kind(kind: String) -> void:
-	if kind == "move":
-		_copy_btn.set_pressed_no_signal(false)
-	elif kind == "copy":
-		_move_btn.set_pressed_no_signal(false)
-	elif kind == "":
-		_move_btn.set_pressed_no_signal(false)
-		_copy_btn.set_pressed_no_signal(false)
-	_roll.select_kind = kind
-
-
 func _shortcuts_open() -> bool:
 	return visible and track != null and track.kind == "melodic" and _rec == Rec.IDLE
 
 
-## Copy mode: the box is drawn, the notes are copied, and the paste pointer shows.
-func _on_notes_selected() -> void:
-	if _roll.select_kind != "copy":
+## Copy the selected notes to the clipboard (Ctrl+C, or the Copy button in the selection bar).
+func _copy_selection() -> void:
+	if _roll.selection.is_empty():
 		return
 	var n := TrackManager.copy_notes(_roll.selection)
-	_peak.set_message("Copied %d note%s. Click where they should go; click again to paste more." % [n, "" if n == 1 else "s"])
+	if n == 0:
+		return
+	_arm_paste()
+	_peak.set_message("Copied %d note%s. Click where they should go. Esc cancels." % [n, "" if n == 1 else "s"])
 
 
-## A click on the grid pastes the copied notes there. The pointer stays, so more clicks paste
-## again, until Copy is turned off (or a new box is drawn to copy something else).
-## The newest pasted notes stay selected so they can be nudged into place.
-func _on_paste_clicked(step: int, midi: int) -> void:
+## Paste mode: the copied notes follow the mouse; the next click on the grid pastes them there.
+func _arm_paste() -> void:
 	if track == null or track.kind != "melodic" or TrackManager.note_clip.is_empty():
-		_roll.armed = false
+		_peak.set_message("Nothing copied yet. Select notes, then Ctrl+C.")
+		return
+	_roll.paste_armed = true
+
+
+## A click in paste mode: paste there. Paste mode stays on (click again to paste more) until Esc.
+## The pasted notes become the selection, so they can be nudged into place.
+func _on_paste_clicked(step: int, midi: int) -> void:
+	if track == null or TrackManager.note_clip.is_empty():
+		_roll.paste_armed = false
 		return
 	var n := TrackManager.paste_notes(track, step, midi)
 	_roll.selection = TrackManager.last_pasted.duplicate()
 	_roll.queue_redraw()
-	_peak.set_message("Pasted %d note%s. Click to paste again, or turn Copy off." % [n, "" if n == 1 else "s"])
-
-
-## If the selection moved before it was pasted, what gets pasted is the moved notes.
-func _recopy_if_waiting() -> void:
-	if _roll.armed and not _roll.selection.is_empty():
-		TrackManager.copy_notes(_roll.selection)
+	_roll.selection_changed.emit()
+	_peak.set_message("Pasted %d note%s. Click to paste again, or Esc to finish." % [n, "" if n == 1 else "s"])
 
 
 ## Arrow keys: the selected notes slide the way the key points (up is toward the top of the grid).
@@ -676,7 +793,6 @@ func _nudge_selection(dx: int, dy: int) -> void:
 	if TrackManager.shift_group(track, _roll.selection, dx, dy) == 0:
 		_peak.set_message("Those notes can't move any further that way.")
 		return
-	_recopy_if_waiting()
 
 
 func _delete_selection() -> void:
@@ -684,15 +800,56 @@ func _delete_selection() -> void:
 		return
 	for n in _roll.selection:
 		track.remove_note(n)
-	_roll.selection = []  # the copy stays, so pasting can go on
-	_roll.queue_redraw()
+	_roll.clear_selection()
 	TrackManager.notify_changed(track)
+
+
+## The selection bar only exists while notes are selected: Copy, Paste, Delete, Done.
+func _refresh_selection_bar() -> void:
+	var melodic := track != null and track.kind == "melodic" and _mode == Mode.DRAW
+	var active := melodic and (not _roll.selection.is_empty() or _roll.paste_armed)
+	_sel_bar.visible = active
+	_sel_paste.disabled = TrackManager.note_clip.is_empty()
+	_sel_count.text = "Click to paste  (Esc cancels)" if _roll.paste_armed else "%d selected" % _roll.selection.size()
+	_set_tools_hidden(active)  # while notes are selected, only the selection bar shows in the toolbar
+
+
+## Hide every other toolbar item while `hide` is true, and put back exactly what was showing before.
+func _set_tools_hidden(hide: bool) -> void:
+	if hide and _tools_saved.is_empty():
+		for c in _tools.get_children():
+			if c != _sel_bar:
+				_tools_saved[c] = c.visible
+				c.visible = false
+	elif not hide and not _tools_saved.is_empty():
+		for c in _tools_saved:
+			if is_instance_valid(c):
+				c.visible = _tools_saved[c]
+		_tools_saved.clear()
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not _shortcuts_open() or not (e is InputEventKey) or not e.pressed:
 		return
 	var k := e as InputEventKey
+	if (k.ctrl_pressed or k.meta_pressed) and not k.alt_pressed and not k.shift_pressed:
+		match k.keycode:
+			KEY_C:
+				_copy_selection()
+				get_viewport().set_input_as_handled()
+			KEY_V:
+				_arm_paste()
+				get_viewport().set_input_as_handled()
+		return
+	if k.keycode == KEY_ESCAPE and (_roll.paste_armed or not _roll.selection.is_empty()):
+		# Esc first leaves paste mode (the selection stays); a second Esc clears the selection
+		if _roll.paste_armed:
+			_roll.paste_armed = false
+			_peak.set_message("Paste cancelled.")
+		else:
+			_roll.clear_selection()
+		get_viewport().set_input_as_handled()
+		return
 	if k.ctrl_pressed or k.meta_pressed or k.alt_pressed or k.shift_pressed:
 		return
 	var dx := 0
@@ -790,6 +947,50 @@ func _apply_orientation() -> void:
 		_grid.custom_minimum_size = Vector2(0, 220)
 	_refresh_peak_strip()
 	_sync_roll_to_keys()
+	_apply_mode()
+
+
+## Melodic tracks: show only the controls of the current mode. Drum tracks keep their own set.
+func _apply_mode() -> void:
+	_set_tools_hidden(false)  # show the normal toolbar again; the selection bar re-hides it if needed
+	if track != null and track.kind == "drums":
+		_sel_bar.visible = false
+		return
+	var draw := _mode == Mode.DRAW
+	var rec := _mode == Mode.RECORD
+	for c in [_bar_label, _clear_btn, _vel_btn, _pan_btn]:
+		c.visible = draw
+	_rec_btn.visible = rec
+	_hear_btn.visible = true
+	_hear_all_btn.visible = true
+	_keys_row.visible = rec  # Record: keyboard at the bottom. Draw: keys down the left of the notes instead
+	_roll.side_keys = draw
+	_sync_mode_buttons()
+	_refresh_selection_bar()
+
+
+func _sync_mode_buttons() -> void:
+	for i in _mode_btns.size():
+		_mode_btns[i].set_pressed_no_signal(i == _mode)
+
+
+func _on_mode_pressed(index: int) -> void:
+	# a take is running: its Stop button lives in Record mode, so stay put until it ends
+	if _rec != Rec.IDLE:
+		_sync_mode_buttons()
+		return
+	_set_mode(index)
+
+
+func _set_mode(m: int) -> void:
+	if m == Mode.RECORD and _mode == Mode.DRAW:
+		# leaving Draw: turn off the edit tools so they do not stay active unseen
+		for b in [_vel_btn, _pan_btn]:
+			if b.button_pressed:
+				b.button_pressed = false
+	_mode = m as Mode
+	_apply_mode()
+
 
 # ------------------------------------------------------------ live keys
 func _elapsed() -> float:

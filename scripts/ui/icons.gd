@@ -6,7 +6,7 @@ extends RefCounted
 const NAMES := [
 	"play", "stop", "record", "mic", "keys", "undo", "redo", "plus", "minus", "back", "prev", "next",
 	"trash", "speaker", "muted", "menu", "up", "down", "close", "wave",
-	"swap", "export", "solo", "zoomin", "zoomout", "copy", "loop", "reverb", "transpose", "playall", "clear", "pan", "patterns", "steps", "along", "moveall", "velocity", "select", "paste",
+	"swap", "export", "solo", "zoomin", "zoomout", "copy", "loop", "reverb", "transpose", "playall", "clear", "pan", "patterns", "steps", "along", "moveall", "velocity", "select", "paste", "info",
 ]
 
 
@@ -149,15 +149,19 @@ static func draw(cv: CanvasItem, icon: String, c: Vector2, r: float, col: Color)
 				var tip: Vector2 = c + s * r * 0.95
 				var side := Vector2(-s.y, s.x)
 				cv.draw_colored_polygon(PackedVector2Array([tip, tip - s * r * 0.4 + side * r * 0.3, tip - s * r * 0.4 - side * r * 0.3]), col)
+		"info":
+			# a circle with a lowercase "i"
+			cv.draw_arc(c, r * 0.9, 0.0, TAU, 28, col, w, true)
+			cv.draw_circle(c + Vector2(0, -r * 0.45), r * 0.11, col)
+			cv.draw_line(c + Vector2(0, -r * 0.18), c + Vector2(0, r * 0.5), col, w * 1.1, true)
 		"clear":
-			# eraser: angled block with a clean face
-			cv.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r * 0.85, r * 0.15), c + Vector2(-r * 0.25, -r * 0.75),
-				c + Vector2(r * 0.55, -r * 0.35), c + Vector2(-r * 0.05, r * 0.55)]), col)
-			cv.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-r * 0.05, r * 0.55), c + Vector2(r * 0.55, -r * 0.35),
-				c + Vector2(r * 0.85, r * 0.05), c + Vector2(r * 0.25, r * 0.95)]), Color(col, 0.55))
-			cv.draw_line(c + Vector2(-r * 0.7, r * 0.85), c + Vector2(r * 0.55, r * 0.85), col, w * 0.9, true)
+			# clear: a tag outline pointing left with an X inside (the "delete this" symbol)
+			cv.draw_polyline(PackedVector2Array([
+				c + Vector2(-r * 0.15, -r * 0.7), c + Vector2(r * 0.85, -r * 0.7),
+				c + Vector2(r * 0.85, r * 0.7), c + Vector2(-r * 0.15, r * 0.7),
+				c + Vector2(-r * 0.95, 0), c + Vector2(-r * 0.15, -r * 0.7)]), col, w, true)
+			cv.draw_line(c + Vector2(r * 0.2, -r * 0.35), c + Vector2(r * 0.6, r * 0.35), col, w, true)
+			cv.draw_line(c + Vector2(r * 0.6, -r * 0.35), c + Vector2(r * 0.2, r * 0.35), col, w, true)
 		"wave":
 			var hs := [0.25, 0.6, 0.95, 0.5, 0.8, 0.35, 0.6]
 			for i in hs.size():
