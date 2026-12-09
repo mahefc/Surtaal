@@ -665,6 +665,9 @@ func _update_box(pos: Vector2) -> void:
 
 
 func _update(pos: Vector2) -> void:
+	if _drag.get("mode", "") == "pan":  # a pan stroke has no note, so handle it before the note checks
+		_put_pan(pos)
+		return
 	if _drag.get("mode", "") == "box":
 		_update_box(pos)
 		return
@@ -690,9 +693,6 @@ func _update(pos: Vector2) -> void:
 		"vel":
 			_set_vel(pos)
 			queue_redraw()
-			return
-		"pan":
-			_put_pan(pos)
 			return
 		"draw", "resize":
 			var anchor: float = _drag.anchor

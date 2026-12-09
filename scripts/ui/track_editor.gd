@@ -70,8 +70,8 @@ var _choice: PopupPanel
 var _title_lbl: Label           # drum tracks only
 var _swap_btn: IconButton       # change instrument (tinted with the instrument's colour)
 
-# the piano bar: one button cycles it through left of the notes, bottom, and hidden
-enum Piano { LEFT, BOTTOM, OFF }
+# the piano bar: one button flips the keys between left of the notes and the bottom
+enum Piano { LEFT, BOTTOM }
 var _piano := Piano.LEFT
 var _piano_btn: IconButton
 var _clear_btn: IconButton  # draw: clear the bars on screen
@@ -197,7 +197,7 @@ func _build_manual() -> void:
 - Tap the red record button: sing, hum or play the keyboard. Takes are added to the track.
 
 [b]Piano[/b]
-- The piano button cycles the keys: on the left of the notes, along the bottom, or hidden.
+- The piano button switches the keys between the left of the notes and along the bottom.
 """
 	scroll.add_child(text)
 	var close := Button.new()
@@ -932,14 +932,13 @@ func _apply_mode() -> void:
 	_keys_row.visible = _piano == Piano.BOTTOM  # the keyboard along the bottom
 	_roll.side_keys = _piano == Piano.LEFT      # or the keys down the left of the notes
 	_piano_btn.tooltip_text = {Piano.LEFT: "Piano: keys on the left (tap for bottom)",
-		Piano.BOTTOM: "Piano: keyboard at the bottom (tap to hide)",
-		Piano.OFF: "Piano: hidden (tap for the keys on the left)"}[_piano]
+		Piano.BOTTOM: "Piano: keyboard at the bottom (tap for left)"}[_piano]
 	_refresh_selection_bar()
 
 
-## One button: keys on the left -> keyboard at the bottom -> hidden -> keys on the left ...
+## One button: keys on the left <-> keyboard at the bottom
 func _cycle_piano() -> void:
-	_piano = ((_piano + 1) % 3) as Piano
+	_piano = ((_piano + 1) % 2) as Piano
 	_apply_mode()
 
 

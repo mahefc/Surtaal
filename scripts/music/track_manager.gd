@@ -912,13 +912,32 @@ func pan_step(t: Track, step: int) -> int:
 	return posmod(step - start, t.pattern_steps())
 
 
+## Drawn pan automation. The panner is moved toward the drawn value at a limited speed every frame,
+## so the pan glides instead of jumping (jumps are what sounded like radio noise).
+const PAN_SLEW := 2.5  # most the pan may change per second (full left to right in 0.8 s)
+var _pan_now := {}     # track id -> the pan value currently sent to its panner
+
+
+func _process(delta: float) -> void:
+	if not Transport.playing or Transport.step < 0:
+		_pan_now.clear()
+		return
+	var frac := Transport.step_progress()
+	for pt in tracks:
+		if pt.pan_curve.is_empty():
+			continue
+		var pi := AudioServer.get_bus_index("T%d" % pt.id)
+		var pn := AudioServer.get_bus_effect(pi, 0) as AudioEffectPanner if pi >= 0 else null
+		if pn == null:
+			continue
+		var target := pt.pan_at(pan_step(pt, Transport.step) + frac)
+		var cur: float = _pan_now.get(pt.id, target)
+		cur = move_toward(cur, target, PAN_SLEW * delta)
+		_pan_now[pt.id] = cur
+		pn.pan = cur
+
+
 func _on_step(step: int) -> void:
-	for pt in tracks:  # drawn pan automation
-		if not pt.pan_curve.is_empty():
-			var pi := AudioServer.get_bus_index("T%d" % pt.id)
-			var pn := AudioServer.get_bus_effect(pi, 0) as AudioEffectPanner if pi >= 0 else null
-			if pn:
-				pn.pan = pt.pan_at(pan_step(pt, step))
 	for n in _active.duplicate():
 		n.remaining -= 1
 		if n.remaining <= 0:

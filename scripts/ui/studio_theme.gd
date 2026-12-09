@@ -49,6 +49,19 @@ static func tint_button(b: Button, color: Color) -> void:
 	b.add_theme_color_override("font_color", Color.WHITE)
 
 
+## Plain button: solid fill, thin line, no shadow or glow. Use for quiet actions.
+static func plain_button(b: Button, fill: Color, line: Color = Color("2c3443")) -> void:
+	b.add_theme_stylebox_override("normal", box(fill, 4, 1, line, 10))
+	b.add_theme_stylebox_override("hover", box(fill.lightened(0.08), 4, 1, line, 10))
+	b.add_theme_stylebox_override("pressed", box(line, 4, 1, line, 10))
+	b.add_theme_stylebox_override("disabled", box(Color(fill, 0.5), 4, 1, line, 10))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", TEXT)
+	b.add_theme_color_override("font_hover_color", TEXT)
+	b.add_theme_color_override("font_pressed_color", TEXT)
+	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.55))
+
+
 ## A round, anti-aliased dot (slider knobs, LEDs).
 static func circle(diameter: int, color: Color) -> ImageTexture:
 	var img := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)

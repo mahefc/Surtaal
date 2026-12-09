@@ -70,6 +70,11 @@ func position_sec() -> float:
 	return maxf(step, 0) * seconds_per_step()
 
 
+## How far (0..1) playback has moved from the last fired step toward the next one.
+func step_progress() -> float:
+	return _acc
+
+
 func _process(delta: float) -> void:
 	if not playing:
 		return

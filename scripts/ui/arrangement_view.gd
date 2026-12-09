@@ -30,8 +30,7 @@ var _project_menu: MenuButton
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _play_btn: IconButton
-var _bpm_menu: Button
-var _bpm_pop: PopupPanel
+var _bpm_label: Label
 var _ruler: TimelineRuler
 var _ruler_scroll: ScrollContainer  # follows _hscroll, so the header row never scrolls away
 
@@ -121,28 +120,38 @@ func _build_bar() -> void:
 	StudioTheme.tint_button(_play_btn, Color("2ed3b7").darkened(0.45))
 	_play_btn.pressed.connect(_on_play)
 	corner.add_child(_play_btn)
-	# tempo: the button shows the number; tapping it offers a minus and a plus icon
-	_bpm_menu = Button.new()
-	_bpm_menu.tooltip_text = "Tempo (beats per minute)"
-	_bpm_menu.focus_mode = Control.FOCUS_NONE
-	_bpm_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bpm_menu.custom_minimum_size = Vector2(0, 26)
-	_bpm_menu.add_theme_font_size_override("font_size", 12)
-	_bpm_menu.pressed.connect(func():
-		var gp := _bpm_menu.get_global_rect().position + Vector2(0, _bpm_menu.size.y + 4)
-		_bpm_pop.popup_on_parent(Rect2i(Vector2i(gp), Vector2i(1, 1))))
-	corner.add_child(_bpm_menu)
-	_bpm_pop = PopupPanel.new()
-	var bpm_row := HBoxContainer.new()
-	bpm_row.add_theme_constant_override("separation", 6)
-	_bpm_pop.add_child(bpm_row)
-	var slower := IconButton.create("minus", "Remove 5 BPM", Vector2(28, 26))
+	# tempo: [-] 100 BPM [+] right in the header, no popup
+	var tempo := HBoxContainer.new()
+	tempo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tempo.add_theme_constant_override("separation", 2)
+	corner.add_child(tempo)
+	var slower := IconButton.create("minus", "Slower: 5 BPM less", Vector2(22, 26))
 	slower.pressed.connect(func(): Transport.bpm -= 5.0)
-	var faster := IconButton.create("plus", "Add 5 BPM", Vector2(28, 26))
+	tempo.add_child(slower)
+	var bpm_box := PanelContainer.new()
+	bpm_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bpm_box.custom_minimum_size = Vector2(0, 26)
+	bpm_box.tooltip_text = "Tempo (beats per minute)"
+	var bpm_style := StudioTheme.box(Color("151920"), 4, 1, Color("2c3443"), 4)
+	bpm_style.content_margin_top = 0
+	bpm_style.content_margin_bottom = 0
+	bpm_box.add_theme_stylebox_override("panel", bpm_style)
+	tempo.add_child(bpm_box)
+	_bpm_label = Label.new()
+	_bpm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bpm_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bpm_label.add_theme_font_size_override("font_size", 11)
+	_bpm_label.mouse_filter = Control.MOUSE_FILTER_PASS  # lets the tooltip show
+	bpm_box.add_child(_bpm_label)
+	var faster := IconButton.create("plus", "Faster: 5 BPM more", Vector2(22, 26))
 	faster.pressed.connect(func(): Transport.bpm += 5.0)
-	bpm_row.add_child(slower)
-	bpm_row.add_child(faster)
-	add_child(_bpm_pop)
+	tempo.add_child(faster)
+	# add track: the + sits in the header, on the same row as play and tempo
+	var add := IconButton.create("plus", "Add track: an instrument, a drum loop or your voice", Vector2(28, 26))
+	add.glyph.glyph_color = Color.WHITE
+	StudioTheme.tint_button(add, StudioTheme.ACCENT.darkened(0.25))
+	add.pressed.connect(func(): _add_popup.popup_centered())
+	corner.add_child(add)
 
 	# the time ruler runs to the screen edge, in line with the tracks (zoom: Ctrl + scroll)
 	# the header already spans the track-head width (menu + corner + gaps); the lanes start one
@@ -288,9 +297,9 @@ func _zoom(factor: float) -> void:
 
 
 func _update_labels() -> void:
-	var bpm_text := "%d BPM" % int(Transport.bpm)
-	if _bpm_menu.text != bpm_text:
-		_bpm_menu.text = bpm_text
+	var bpm_text := "%d" % int(Transport.bpm)
+	if _bpm_label.text != bpm_text:
+		_bpm_label.text = bpm_text
 
 
 ## Tap on the time ruler: play from that point (while playing, jump there).
@@ -346,13 +355,15 @@ func _build_timeline() -> void:
 	_hscroll.add_child(_lanes)
 
 	_empty = Label.new()
-	_empty.text = "Your song is empty.\n\nTap  Add track  on the left,  choose an instrument,\nthen hum a melody or play the keys."
+	_empty.text = "Your song is empty.\n\nTap  +  at the top to add a track,  choose an instrument,\nthen hum a melody or play the keys."
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.add_theme_color_override("font_color", StudioTheme.DIM)
 	_empty.custom_minimum_size = Vector2(0, 150)
 	_empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_empty.add_theme_font_size_override("font_size", 14)
+	_vscroll.resized.connect(_relayout_lanes)
 
 
 func _rebuild_rows() -> void:
@@ -377,20 +388,6 @@ func _rebuild_rows() -> void:
 		_lanes.add_child(lane)
 		_lane_nodes.append(lane)
 
-	# "Add track" lives in the track list itself, right under the last track
-	var add := Button.new()
-	add.text = "     Add track"
-	add.focus_mode = Control.FOCUS_NONE
-	add.custom_minimum_size = Vector2(HEAD_W, ROW_H)
-	add.tooltip_text = "Add an instrument, a drum loop or your voice"
-	add.add_theme_font_size_override("font_size", 13)
-	StudioTheme.tint_button(add, StudioTheme.ACCENT.darkened(0.25))
-	var plus := IconGlyph.new("plus")
-	plus.glyph_color = Color.WHITE
-	plus.icon_left = true
-	add.add_child(plus)
-	add.pressed.connect(func(): _add_popup.popup_centered())
-	_heads.add_child(add)
 	_relayout_lanes()
 	_refresh_play_icons()
 	_update_labels()
@@ -404,7 +401,8 @@ func _relayout_lanes() -> void:
 		lane.queue_redraw()
 	_ruler.custom_minimum_size = Vector2(w, RULER_H)
 	_ruler.queue_redraw()
-	_empty.custom_minimum_size.x = maxf(_hscroll.size.x - 8.0, 100.0)
+	# the empty-song message sits in the middle of the visible timeline area
+	_empty.custom_minimum_size = Vector2(maxf(_hscroll.size.x - 8.0, 100.0), maxf(_vscroll.size.y - 16.0, 150.0))
 
 
 func _make_head(t: Track) -> Control:
@@ -458,23 +456,16 @@ func _make_head(t: Track) -> Control:
 	if t.muted:
 		name_btn.add_theme_color_override("font_color", Color(col, 0.45))
 	top.add_child(mute)
-	var solo := Button.new()
-	solo.text = "Solo"
+	var solo := IconButton.create("solo", "Solo: hear only this track in the song", Vector2(22, 22))
 	solo.toggle_mode = true
 	solo.button_pressed = t.solo
-	solo.focus_mode = Control.FOCUS_NONE
-	solo.tooltip_text = "Solo: hear only this track in the song"
-	solo.custom_minimum_size = Vector2(42, 22)
-	solo.add_theme_font_size_override("font_size", 10)
+	solo.glyph.glyph_color = Color("1a1f28") if t.solo else Color.WHITE
 	solo.add_theme_stylebox_override("pressed", StudioTheme.box(Color("e8b04a"), 6, 0, Color.TRANSPARENT, 4))
-	solo.add_theme_color_override("font_pressed_color", Color("1a1f28"))
 	solo.toggled.connect(func(on: bool):
 		t.solo = on
+		solo.glyph.glyph_color = Color("1a1f28") if on else Color.WHITE
 		TrackManager.mix_changed())
 	top.add_child(solo)
-	var more := IconButton.create("menu", "Track options: name, pan, order, duplicate", Vector2(22, 22))
-	more.pressed.connect(func(): _mix_popup.open_for(t, false, more))
-	top.add_child(more)
 
 	# bottom line: play, volume in the track's colour, delete
 	var bottom := HBoxContainer.new()
