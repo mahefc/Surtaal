@@ -45,7 +45,7 @@ window/size/window_width_override=960
 window/size/window_height_override=480
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=4
+window/handheld/orientation=6
 
 [importer_defaults]
 

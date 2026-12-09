@@ -41,6 +41,28 @@ func _init() -> void:
 	resized.connect(_relayout)
 
 
+func _notification(what: int) -> void:
+	# Hidden, moved to another parent (orientation change) or backgrounded: no finger will
+	# report its lift to these keys any more, so let go of every note that is still held.
+	if what in [NOTIFICATION_EXIT_TREE, NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		release_all()
+
+
+## Releases every held key (a lift that the keys never saw must not leave a key stuck down).
+func release_all() -> void:
+	for id in _held.keys():
+		_release(id)
+
+
+func _input(e: InputEvent) -> void:
+	# A finger can lift outside the keys, and then Control._gui_input never sees the release.
+	# Watch the whole screen so the note always ends.
+	if e is InputEventScreenTouch and not e.pressed:
+		_release(e.index)
+	elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_release(-1)
+
+
 ## MIDI notes currently spanned by the keyboard (independent of layout state).
 func visible_notes() -> Array:
 	var out := []

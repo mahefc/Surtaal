@@ -17,7 +17,7 @@ signal paste_requested(step: int, midi: int)
 ## The selected notes were dragged to a new place.
 signal selection_moved
 ## Zoom request from a gesture: +1 = zoom in (bigger cells), -1 = zoom out.
-## Sources: ctrl + scroll wheel, trackpad pinch, two-finger pinch on a touch screen.
+## Sources: two-finger pinch on a touch screen (the keys zoom with the bars; see bar_zoom_requested).
 signal zoom_requested(direction: int)
 ## Ctrl + scroll: zoom the bars (+1 = bigger cells, fewer steps on screen; -1 = the opposite).
 signal bar_zoom_requested(direction: int)
@@ -849,6 +849,10 @@ func _set_pan_point(step: float, pan: float) -> void:
 var _touches := {}        # touch index -> position, for two-finger pinch
 var _pinch_dist := 0.0    # finger spread at the last zoom step
 var _magnify_acc := 1.0   # trackpad pinch accumulated since the last zoom step
+var _win_start := {}           # touch index -> where that finger was when the current pinch/drag decision started
+var _mid_acc := Vector2.ZERO   # how far the two fingers have dragged since the last octave / bar step
+const TWO_FINGER_OCTAVE_PX := 40.0  # drag this far up or down: one octave
+const TWO_FINGER_BAR_PX := 70.0     # drag this far left or right: one bar
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -880,39 +884,39 @@ func _gui_input(e: InputEvent) -> void:
 		octave_requested.emit(-12 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 12)
 		accept_event()
 		return
-	# trackpad pinch (laptop)
+	# trackpad pinch (laptop): the same as ctrl + scroll, zoom the bars
 	if e is InputEventMagnifyGesture:
 		_magnify_acc *= e.factor
 		if _magnify_acc > 1.2:
 			_magnify_acc = 1.0
-			zoom_requested.emit(1)
+			bar_zoom_requested.emit(1)
 		elif _magnify_acc < 1.0 / 1.2:
 			_magnify_acc = 1.0
-			zoom_requested.emit(-1)
+			bar_zoom_requested.emit(-1)
 		accept_event()
 		return
-	# two-finger pinch (touch screen / mobile)
+	# two fingers on a touch screen:
+	#   pinch          = ctrl + scroll  (zoom the bars)
+	#   drag up / down = plain scroll   (octave up / down)
+	#   drag left/right= shift + scroll (bars earlier / later)
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			_touches[e.index] = e.position
 			if _touches.size() == 2:
-				cancel_drag()  # the first finger may have started a note: a pinch is not a note
+				cancel_drag()  # the first finger may have started a note: a two-finger gesture is not a note
 				_pinch_dist = _finger_spread()
+				_mid_acc = Vector2.ZERO
+				_win_start = _touches.duplicate()
 		else:
 			_touches.erase(e.index)
 			_pinch_dist = _finger_spread() if _touches.size() == 2 else 0.0
+			_win_start = _touches.duplicate()
 		accept_event()
 		return
 	if e is InputEventScreenDrag and _touches.has(e.index):
 		_touches[e.index] = e.position
-		if _touches.size() == 2 and _pinch_dist > 0.0:
-			var d := _finger_spread()
-			if d > _pinch_dist * 1.2:
-				_pinch_dist = d
-				zoom_requested.emit(1)
-			elif d < _pinch_dist / 1.2:
-				_pinch_dist = d
-				zoom_requested.emit(-1)
+		if _touches.size() == 2:
+			_two_finger_move()
 		accept_event()
 		return
 	if _touches.size() >= 2:
@@ -947,3 +951,35 @@ func _finger_spread() -> float:
 	return (pts[0] as Vector2).distance_to(pts[1] as Vector2)
 
 
+## One move of two fingers. Each finger reports its own move, so a single event can look like a
+## pinch. Judge only once both fingers have moved: a pinch is the fingers moving apart or together
+## while their midpoint stays put; a drag is the midpoint moving (octave up/down, bars left/right).
+func _two_finger_move() -> void:
+	var ids := _touches.keys()
+	var now_a: Vector2 = _touches[ids[0]]
+	var now_b: Vector2 = _touches[ids[1]]
+	var a: Vector2 = now_a - _win_start.get(ids[0], now_a)
+	var b: Vector2 = now_b - _win_start.get(ids[1], now_b)
+	if minf(a.length(), b.length()) < 6.0:
+		return
+	var axis := (now_b - now_a).normalized()
+	var mid_move := (a + b) * 0.5
+	var spread_change := (b - a).dot(axis)  # > 0 when the fingers moved apart
+	_win_start = _touches.duplicate()
+	var d := _finger_spread()
+	if absf(spread_change) > mid_move.length():
+		if d > _pinch_dist * 1.2:
+			_pinch_dist = d
+			bar_zoom_requested.emit(1)
+		elif d < _pinch_dist / 1.2:
+			_pinch_dist = d
+			bar_zoom_requested.emit(-1)
+		_mid_acc = Vector2.ZERO
+		return
+	_mid_acc += mid_move
+	if absf(_mid_acc.y) >= TWO_FINGER_OCTAVE_PX:
+		octave_requested.emit(12 if _mid_acc.y < 0.0 else -12)  # fingers up = scroll down = higher notes
+		_mid_acc.y = 0.0
+	if absf(_mid_acc.x) >= TWO_FINGER_BAR_PX:
+		bar_requested.emit(1 if _mid_acc.x < 0.0 else -1)  # fingers left = later bars
+		_mid_acc.x = 0.0

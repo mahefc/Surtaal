@@ -113,11 +113,12 @@ func _write_files(wav: AudioStreamWAV, file_name: String, as_mp3: bool) -> Dicti
 	else:
 		args = ["-b", "192", "--silent", wav_path, mp3_path]
 	var state := {"done": false, "code": -1, "out": []}
-	WorkerThreadPool.add_task(func():
+	var encode := func():
 		var out := []
 		state.code = OS.execute(enc.path, args, out, true)
 		state.out = out
-		state.done = true, false, "mp3 encode")
+		state.done = true
+	WorkerThreadPool.add_task(encode, false, "mp3 encode")
 	while not state.done:
 		await get_tree().process_frame
 	if state.code == 0 and FileAccess.file_exists(mp3_path):

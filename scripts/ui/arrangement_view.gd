@@ -217,15 +217,40 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenTouch:
 		if e.pressed and get_global_rect().has_point(e.position):
 			_touch[e.index] = e.position
+			if _touch.size() == 2:
+				_pinch_base = _touch_spread()
 		else:
 			_touch.erase(e.index)
 	elif e is InputEventScreenDrag and _touch.has(e.index) and _touch.size() >= 2:
 		var before: Vector2 = _touch_mid()
+		var spread_before := _touch_spread()
 		_touch[e.index] = e.position
 		var move: Vector2 = _touch_mid() - before
-		_scroll_by(_hscroll, true, -move.x)
-		_scroll_by(_vscroll, false, -move.y)
+		var spread_change := _touch_spread() - spread_before
+		if absf(spread_change) > 4.0 and absf(spread_change) > move.length():
+			# two fingers pinching = ctrl + scroll: zoom the timeline, don't scroll
+			var now := _touch_spread()
+			if now > _pinch_base * 1.2:
+				_pinch_base = now
+				_zoom(1.5)
+			elif now < _pinch_base / 1.2:
+				_pinch_base = now
+				_zoom(1.0 / 1.5)
+		else:
+			_scroll_by(_hscroll, true, -move.x)
+			_scroll_by(_vscroll, false, -move.y)
 		get_viewport().set_input_as_handled()
+
+
+## Distance between the two fingers on the timeline (pinch).
+func _touch_spread() -> float:
+	var pts := _touch.values()
+	if pts.size() < 2:
+		return 0.0
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+
+
+var _pinch_base := 0.0  # finger spread at the last zoom step
 
 
 func _touch_mid() -> Vector2:

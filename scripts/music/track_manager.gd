@@ -49,7 +49,7 @@ var _active: Array[Dictionary] = []  # {id, remaining}
 
 func _ready() -> void:
 	tracks_changed.connect(_recalc)
-	track_changed.connect(func(_t): _recalc())
+	track_changed.connect(_on_track_edited)
 	Transport.bpm_changed.connect(_recalc)
 	Transport.started.connect(func(): _first_step = true)
 	Transport.step_fired.connect(_on_step)
@@ -95,6 +95,17 @@ func _recalc() -> void:
 		length_changed.emit()
 	if only == null:
 		Transport.loop_steps = song_steps
+	elif only.kind == "melodic" and Transport.playing and not _preview_loop:
+		# playing one track on its own: the loop follows its notes while you edit
+		Transport.loop_steps = maxi(ceili(only.end_step() / float(Track.STEPS_PER_BAR)) * Track.STEPS_PER_BAR, Track.STEPS_PER_BAR)
+
+
+## An edit can add a pitch that was never baked. Bake it now in the background so the note
+## sounds when the playhead reaches it, instead of baking on the audio step.
+func _on_track_edited(t: Track) -> void:
+	_recalc()
+	for entry in _needed_samples(t):
+		SampleManager.prebake(entry.def, entry.notes, entry.preset, true)
 
 
 static func format_time(seconds: float) -> String:
